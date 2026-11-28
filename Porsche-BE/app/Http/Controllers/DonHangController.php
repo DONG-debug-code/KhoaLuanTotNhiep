@@ -85,8 +85,8 @@ class DonHangController extends Controller
                         ->lockForUpdate()
                         ->first();
 
-                    if (!$product) {
-                        return ['error' => 'Một sản phẩm trong giỏ hàng không còn tồn tại.', 'code' => 422];
+                    if (!$product || (isset($product->trang_thai) && !(int) $product->trang_thai)) {
+                        return ['error' => 'Một sản phẩm trong giỏ hàng không còn tồn tại hoặc đã ngừng bán.', 'code' => 422];
                     }
 
                     if ($item['type'] === 'goi_do'
@@ -551,7 +551,10 @@ class DonHangController extends Controller
                 }
 
                 if ($data['dong_y_huy']) {
-                    DB::table('don_hangs')->where('id', $order->id)->update([
+                    $refund = $order->trang_thai_thanh_toan === 'da_thanh_toan'
+                        ? ['so_tien_hoan' => $order->thanh_tien, 'hoan_tien_luc' => now()]
+                        : [];
+                    DB::table('don_hangs')->where('id', $order->id)->update($refund + [
                         'trang_thai' => donHangModel::TRANG_THAI_DA_HUY_HOAN_KHO,
                         'updated_at' => now(),
                     ]);

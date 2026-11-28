@@ -197,6 +197,7 @@ class HomePageController extends Controller
     {
         try {
             $data = PhuTung::query()
+                ->where('trang_thai', 1)
                 ->orderBy('id')
                 ->get(['id', 'ten', 'gia', 'so_luong', 'loai', 'mo_ta', 'bao_gom', 'dong_xe', 'anh']);
 
@@ -212,6 +213,7 @@ class HomePageController extends Controller
         try {
             $data = PhuTung::query()
                 ->where('id', $id)
+                ->where('trang_thai', 1)
                 ->first(['id', 'ten', 'gia', 'so_luong', 'loai', 'mo_ta', 'bao_gom', 'dong_xe', 'anh']);
 
             if (!$data) {

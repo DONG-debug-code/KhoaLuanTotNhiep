@@ -31,6 +31,50 @@ export async function getWorkspaceData(role, path, params) {
   return data?.data ?? data;
 }
 
+export function getStorageImageUrl(path) {
+  if (!path) return "";
+  if (/^(https?:)?\/\//i.test(path) || path.startsWith("data:")) return path;
+  const origin = new URL(BASE_URL).origin;
+  return `${origin}/storage/${String(path).trim().replace(/\\/g, "/").replace(/^\/+/, "").replace(/^storage\//, "")}`;
+}
+
+const inventoryPath = (type) => (type === "phu_tung" ? "phu-tung" : "xe");
+
+export async function getInventory() {
+  return getWorkspaceData("admin", "workspace/kho");
+}
+
+export async function saveInventoryItem(type, id, formData) {
+  const path = id ? `/${inventoryPath(type)}/${id}` : `/${inventoryPath(type)}`;
+  const { data } = await apiClient.post(`/admin/workspace/kho${path}`, formData);
+  return data;
+}
+
+export async function deleteInventoryItem(type, id) {
+  const { data } = await apiClient.post(`/admin/workspace/kho/${inventoryPath(type)}/${id}/xoa`);
+  return data;
+}
+
+export async function adjustInventoryStock(type, id, payload) {
+  const { data } = await apiClient.post(`/admin/workspace/kho/${inventoryPath(type)}/${id}/dieu-chinh`, payload);
+  return data;
+}
+
+export async function getInventoryHistory(type, id) {
+  return getWorkspaceData("admin", `workspace/kho/${inventoryPath(type)}/${id}/lich-su`);
+}
+export async function downloadRevenueReport(days) {
+  const response = await apiClient.get("/admin/workspace/doanh-thu/xuat", { params: { ngay: days }, responseType: "blob" });
+  const url = URL.createObjectURL(response.data);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `bao-cao-doanh-thu-${days}-ngay.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
 export function getWorkspaceAssetUrl(path) {
   if (!path) return "";
   try {

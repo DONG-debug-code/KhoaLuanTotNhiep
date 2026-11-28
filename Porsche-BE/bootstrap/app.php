@@ -16,6 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission' => \App\Http\Middleware\CheckPermission::class,
             'check.permission' => \App\Http\Middleware\CheckPermission::class,
             'admin.access' => \App\Http\Middleware\EnsureAdminAccess::class,
+            'kho' => \App\Http\Middleware\EnsureInventoryAccess::class,
             'customer.access' => \App\Http\Middleware\EnsureCustomerAccess::class,
             'expert.access' => \App\Http\Middleware\EnsureChuyenGiaAccess::class,
         ]);

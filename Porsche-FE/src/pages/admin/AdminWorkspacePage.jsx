@@ -8,15 +8,16 @@ import { getWorkspaceData, postWorkspaceData } from "../../api/WorkspaceApi";
 import AdminWorkspaceLayout from "../../components/workspaces/AdminWorkspaceLayout";
 import OrderDetailModal from "../../components/workspaces/OrderDetailModal";
 import { errorMessage } from "../chuyengia/workspace/expertUi";
-import AdminDashboardView from "./AdminDashboardView";
+import AdminRevenueDashboard from "./AdminRevenueDashboard";
 import AdminChatView from "./AdminChatView";
+import AdminKhoView from "./AdminKhoView";
 import {
   AppointmentsView, BaysView, CustomersView, ExpertsView, InvoicesView, OrdersView,
-  ProductsView, RosterView, StaffView, TestDrivesView, VehiclesView, AccountsView,
+  RosterView, StaffView, TestDrivesView, VehiclesView, AccountsView,
 } from "./AdminViews";
 
 const SOURCES = {
-  dashboard: ["dashboard"],
+  dashboard: [],
   accounts: ["tai-khoan"],
   appointments: ["lich-hen", "chuyen-gia", "khu-vuc"],
   testDrives: ["lai-thu"],
@@ -29,13 +30,13 @@ const SOURCES = {
   customers: ["khach-hang"],
   experts: ["chuyen-gia"],
   staff: ["nhan-vien"],
-  products: ["san-pham"],
+  products: [],
 };
 
 const TITLES = {
   dashboard: "Dashboard", accounts: "Quản lý tài khoản", appointments: "Lịch hẹn", chat: "Chat khách hàng", testDrives: "Đăng ký lái thử", vehicles: "Xe khách hàng", orders: "Đơn hàng", invoices: "Hóa đơn",
   roster: "Lịch làm việc chuyên gia", bays: "Khu vực workshop", customers: "Khách hàng",
-  experts: "Chuyên gia / tuner", staff: "Nhân viên", products: "Xe & phụ tùng",
+  experts: "Chuyên gia / tuner", staff: "Nhân viên", products: "Kho & sản phẩm",
 };
 
 const GROUPS = [
@@ -70,6 +71,12 @@ const STAFF_GROUPS = GROUPS
   .map((group) => ({ ...group, items: group.items.filter((item) => STAFF_KEYS.includes(item.key)) }))
   .filter((group) => group.items.length);
 
+const KHO_ROLES = { inventory_manager: "Quản lý kho", parts_keeper: "Thủ kho phụ tùng" };
+const KHO_GROUPS = [
+  { label: "Kho & sản phẩm", items: [{ key: "products", label: TITLES.products, icon: Package }] },
+  { label: "Tham chiếu", items: [{ key: "orders", label: TITLES.orders, icon: ShoppingBag }, { key: "invoices", label: TITLES.invoices, icon: FileText }] },
+];
+
 const rowsOf = (value) => (Array.isArray(value) ? value : []);
 
 export default function AdminWorkspacePage() {
@@ -84,6 +91,8 @@ export default function AdminWorkspacePage() {
   const [search, setSearch] = useState("");
   const [orderModalId, setOrderModalId] = useState(null);
   const [alertCount, setAlertCount] = useState(0);
+  const [roleCode, setRoleCode] = useState(null);
+  const isKho = Boolean(KHO_ROLES[roleCode]);
 
   const load = useCallback(async (key) => {
     setLoading(true);
@@ -92,10 +101,6 @@ export default function AdminWorkspacePage() {
       const sources = SOURCES[key];
       const results = await Promise.all(sources.map((source) => getWorkspaceData("admin", `workspace/${source}`)));
       setData(Object.fromEntries(sources.map((source, index) => [source, results[index]])));
-      if (key === "dashboard") {
-        const stat = results[0].thong_ke;
-        setAlertCount(stat.can_xu_ly + stat.don_can_xu_ly);
-      }
     } catch (err) {
       setData({});
       setError(errorMessage(err, "Không thể tải dữ liệu quản trị."));
@@ -106,9 +111,22 @@ export default function AdminWorkspacePage() {
 
   useEffect(() => {
     let active = true;
+    getWorkspaceData("admin", "profile/data")
+      .then((profile) => {
+        if (!active) return;
+        setRoleCode(profile?.vai_tro ?? "");
+        if (KHO_ROLES[profile?.vai_tro]) setActiveKey("products");
+      })
+      .catch(() => { if (active) setRoleCode(""); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (roleCode === null) return undefined;
+    let active = true;
     Promise.resolve().then(() => { if (active) void load(activeKey); });
     return () => { active = false; };
-  }, [activeKey, load]);
+  }, [activeKey, load, roleCode]);
 
   const navigate = (key) => {
     setActiveKey(key);
@@ -134,7 +152,7 @@ export default function AdminWorkspacePage() {
   };
 
   const view = () => {
-    if (activeKey === "dashboard") return <AdminDashboardView data={data.dashboard} onNavigate={navigate} />;
+    if (activeKey === "dashboard") return <AdminRevenueDashboard onNavigate={navigate} onOpenOrder={setOrderModalId} onAlertCount={setAlertCount} />;
     if (activeKey === "appointments") {
       return <AppointmentsView rows={rowsOf(data["lich-hen"])} experts={rowsOf(data["chuyen-gia"])} bays={rowsOf(data["khu-vuc"])} search={search} run={run} busy={busy} />;
     }
@@ -149,15 +167,15 @@ export default function AdminWorkspacePage() {
     if (activeKey === "vehicles") return <VehiclesView rows={rowsOf(data["xe-khach-hang"])} search={search} />;
     if (activeKey === "experts") return <ExpertsView rows={rowsOf(data["chuyen-gia"])} search={search} />;
     if (activeKey === "staff") return <StaffView rows={rowsOf(data["nhan-vien"])} search={search} />;
-    return <ProductsView rows={rowsOf(data["san-pham"])} search={search} />;
+    return <AdminKhoView search={search} />;
   };
 
   const hasData = SOURCES[activeKey].every((source) => data[source] !== undefined);
 
   return (
     <AdminWorkspaceLayout
-      groups={isStaff ? STAFF_GROUPS : GROUPS}
-      roleLabel={isStaff ? "Nhân viên workshop" : "Quản trị viên"}
+      groups={isKho ? KHO_GROUPS : isStaff ? STAFF_GROUPS : GROUPS}
+      roleLabel={KHO_ROLES[roleCode] ?? (isStaff ? "Nhân viên workshop" : "Quản trị viên")}
       activeKey={activeKey}
       onNavigate={navigate}
       title={TITLES[activeKey]}
@@ -169,8 +187,8 @@ export default function AdminWorkspacePage() {
       {activeKey !== "dashboard" ? <h1 className="mb-6 text-3xl font-extrabold tracking-tight">{TITLES[activeKey]}</h1> : null}
       {error ? <p role="alert" className="mb-5 rounded-xl border border-[#F6C9C9] bg-[#FDE8E8] px-4 py-3 text-sm text-[#AC0021]">{error}</p> : null}
       {notice ? <p role="status" className="mb-5 rounded-xl border border-[#BFE5CD] bg-[#E4F5EA] px-4 py-3 text-sm text-[#1F7A3D]">{notice}</p> : null}
-      {loading && !hasData ? <p className="py-16 text-center text-sm text-[#63635E]">Đang tải dữ liệu...</p> : null}
-      {hasData ? view() : null}
+      {roleCode === null || (loading && !hasData) ? <p className="py-16 text-center text-sm text-[#63635E]">Đang tải dữ liệu...</p> : null}
+      {roleCode !== null && hasData ? view() : null}
       {orderModalId ? <OrderDetailModal orderId={orderModalId} role="admin" onClose={() => setOrderModalId(null)} /> : null}
     </AdminWorkspaceLayout>
   );

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Mail\PaymentReceiptMail;
+use App\Services\DoanhThuService;
 use App\Services\VnpayService;
 use App\Services\VoucherService;
 use Illuminate\Http\JsonResponse;
@@ -113,6 +114,7 @@ class VnpayController extends Controller
             ]);
             DB::table('don_hangs')->where('id', $locked->don_hang_id)->update([
                 'trang_thai_thanh_toan' => 'da_thanh_toan',
+                'phi_giao_dich' => DoanhThuService::phiGiaoDich('the', (float) $locked->amount),
                 'thanh_toan_luc' => now(),
                 'updated_at' => now(),
             ]);

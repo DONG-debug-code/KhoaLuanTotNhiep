@@ -166,6 +166,8 @@ export default function TroLyAIChat() {
     }
   };
 
+  if (vaiTro && vaiTro !== "khach-hang") return null;
+
   return (
     <>
       {/* Nút mở chat */}

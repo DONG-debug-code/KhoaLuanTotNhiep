@@ -15,7 +15,7 @@ export default function WorkspaceLayout({ title, navigation, activeKey, onNaviga
   };
 
   return (
-    <div className="min-h-screen bg-[#FAFAF9] text-[#17171A]">
+    <div className="ws-compact min-h-screen bg-[#FAFAF9] text-[#17171A]">
       <Navbar luonSang />
       <div className="mx-auto max-w-[1440px] px-6 pb-14 pt-[108px] max-[860px]:px-4 max-[860px]:pt-[82px]">
         <div className="mb-6 flex items-center justify-between gap-4">

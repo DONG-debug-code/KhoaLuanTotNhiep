@@ -496,21 +496,3 @@ export function BaysView({ rows, search }) {
     />
   );
 }
-
-export function ProductsView({ rows, search }) {
-  return (
-    <AdminDataTable
-      rows={rows}
-      search={search}
-      pageSize={10}
-      searchText={(row) => `${row.ten} ${row.ma} ${row.loai}`}
-      emptyMessage="Chưa có sản phẩm."
-      columns={[
-        { label: "Sản phẩm", render: (row) => <Person name={row.ten} sub={row.ma} /> },
-        { label: "Loại", render: (row) => <Chip tone="gray">{row.loai}</Chip> },
-        { label: "Tồn kho", render: (row) => <Chip tone={row.ton_kho > 0 ? "green" : "red"}>{row.ton_kho > 0 ? `${row.ton_kho} sản phẩm` : "Hết hàng"}</Chip> },
-        { label: "Giá bán", align: "right", render: (row) => formatMoney(row.gia) },
-      ]}
-    />
-  );
-}

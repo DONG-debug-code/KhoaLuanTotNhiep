@@ -30,7 +30,7 @@ export default function ExpertWorkspaceLayout({ activeKey, onNavigate, expert, d
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F4F2] text-[#17171A]">
+    <div className="ws-compact min-h-screen bg-[#F4F4F2] text-[#17171A]">
       {menuMo ? (
         <button type="button" aria-label="Đóng menu" onClick={() => setMenuMo(false)} className="fixed inset-0 z-[59] bg-black/40 lg:hidden" />
       ) : null}
@@ -55,7 +55,7 @@ export default function ExpertWorkspaceLayout({ activeKey, onNavigate, expert, d
               onClick={() => chonMuc(key)}
               aria-current={activeKey === key ? "page" : undefined}
               className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left text-sm font-semibold transition-colors ${
-                activeKey === key ? "bg-[#0B0B0D] text-white" : "text-[#3D3D39] hover:bg-[#EFEFEC]"
+                activeKey === key ? "bg-[#FDE8E8] text-[#AC0021]" : "text-[#4A4A46] hover:bg-[#F1F1EF]"
               }`}
             >
               <Icon className="h-[18px] w-[18px] shrink-0" />
@@ -123,7 +123,7 @@ export default function ExpertWorkspaceLayout({ activeKey, onNavigate, expert, d
 
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E6E6E3] px-4 py-5 text-xs text-[#63635E] sm:px-8">
           <span>© {new Date().getFullYear()} Porsche · Khu chuyên gia</span>
-          <span>Dữ liệu hiển thị là dữ liệu thật từ hệ thống</span>
+          
         </footer>
       </div>
     </div>

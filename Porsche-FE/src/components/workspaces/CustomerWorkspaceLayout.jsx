@@ -36,7 +36,7 @@ export default function CustomerWorkspaceLayout({ activeKey, onNavigate, onBook,
   };
 
   return (
-    <div className="min-h-screen bg-[#f3f3f1] text-[#17191c]">
+    <div className="ws-compact min-h-screen bg-[#f3f3f1] text-[#17191c]">
       {menuMo ? (
         <button
           type="button"
@@ -63,7 +63,7 @@ export default function CustomerWorkspaceLayout({ activeKey, onNavigate, onBook,
               onClick={() => chonMuc(key)}
               aria-current={activeKey === key ? "page" : undefined}
               className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-[13px] font-medium transition-colors ${
-                activeKey === key ? "bg-[#080a0d] text-white" : "text-[#50545a] hover:bg-[#f0f0ed]"
+                activeKey === key ? "bg-[#FDE8E8] text-[#AC0021]" : "text-[#4A4A46] hover:bg-[#F1F1EF]"
               }`}
             >
               <Icon className="h-[18px] w-[18px] shrink-0" />

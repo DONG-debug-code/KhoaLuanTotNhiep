@@ -178,10 +178,10 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth:sanctum', 'admin.acces
     // 🛠️ QUẢN LÝ PHÂN LOẠI GÓI ĐỘ / HÃNG PHỤ TÙNG (Akrapovič, TechArt, Fi Exhaust...)
     Route::get('/hang-phu-tung/data', [PhuTungController::class, 'getDataPhuTung']);
     Route::post('/hang-phu-tung/search', [PhuTungController::class, 'searchPhuTung']);
-    Route::post('/hang-phu-tung/create', [PhuTungController::class, 'storePhuTung']);
-    Route::post('/hang-phu-tung/delete', [PhuTungController::class, 'destroyPhuTung']);
-    Route::post('/hang-phu-tung/update', [PhuTungController::class, 'updatePhuTung']);
-    Route::post('/hang-phu-tung/change-status', [PhuTungController::class, 'changeStatusPhuTung']);
+    Route::post('/hang-phu-tung/create', [PhuTungController::class, 'storePhuTung'])->middleware('kho:quan_ly');
+    Route::post('/hang-phu-tung/delete', [PhuTungController::class, 'destroyPhuTung'])->middleware('kho:quan_ly');
+    Route::post('/hang-phu-tung/update', [PhuTungController::class, 'updatePhuTung'])->middleware('kho:quan_ly');
+    Route::post('/hang-phu-tung/change-status', [PhuTungController::class, 'changeStatusPhuTung'])->middleware('kho:quan_ly');
 
     // 📈 THỐNG KÊ DOANH THU & ĐƠN HÀNG WORKSHOP
     Route::post('/thong-ke/lich-hen-theo-hang', [ThongKeController::class, 'getLichHenTheoHangPhuTung']);
@@ -195,6 +195,8 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth:sanctum', 'admin.acces
     Route::get('/hoa-don/data', [HoaDonController::class, 'getDataHoaDon']);
     Route::prefix('workspace')->controller(\App\Http\Controllers\AdminWorkspaceController::class)->group(function () {
         Route::get('/dashboard', 'dashboard');
+        Route::get('/doanh-thu', [\App\Http\Controllers\DoanhThuController::class, 'tongQuan']);
+        Route::get('/doanh-thu/xuat', [\App\Http\Controllers\DoanhThuController::class, 'xuat']);
         Route::get('/lich-hen', 'lichHen');
         Route::get('/don-hang', 'donHang');
         Route::get('/hoa-don', 'hoaDon');
@@ -204,6 +206,18 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth:sanctum', 'admin.acces
         Route::get('/nhan-vien', 'nhanVien')->middleware('permission:super_admin');
         Route::get('/khu-vuc', 'khuVuc');
         Route::get('/san-pham', 'sanPham');
+    });
+    Route::prefix('workspace/kho')->controller(\App\Http\Controllers\KhoController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::middleware('kho:quan_ly')->group(function () {
+            Route::post('/{loai}', 'store')->whereIn('loai', ['xe', 'phu-tung']);
+            Route::post('/{loai}/{id}', 'update')->whereIn('loai', ['xe', 'phu-tung'])->whereNumber('id');
+            Route::post('/{loai}/{id}/xoa', 'destroy')->whereIn('loai', ['xe', 'phu-tung'])->whereNumber('id');
+        });
+        Route::middleware('kho:nhap_xuat')->group(function () {
+            Route::post('/{loai}/{id}/dieu-chinh', 'dieuChinh')->whereIn('loai', ['xe', 'phu-tung'])->whereNumber('id');
+            Route::get('/{loai}/{id}/lich-su', 'lichSu')->whereIn('loai', ['xe', 'phu-tung'])->whereNumber('id');
+        });
     });
     Route::get('/don-hang/{id}/chi-tiet', [\App\Http\Controllers\DonHangController::class, 'chiTietDonHangAdmin'])->whereNumber('id');
     Route::get('/don-hang/{id}/pdf', [\App\Http\Controllers\DonHangController::class, 'inHoaDonAdmin'])->whereNumber('id');

@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bell, ChevronDown, LogOut, Menu, Search, X } from "lucide-react";
+import { Bell, ChevronDown, LogOut, Menu, Search, Store, X } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { getWorkspaceAssetUrl } from "../../api/WorkspaceApi";
 import { initials } from "../../pages/chuyengia/workspace/expertUi";
 
 export default function AdminWorkspaceLayout({
-  groups, activeKey, onNavigate, title, search, onSearch,   alertCount = 0, onAlertClick, roleLabel = "Quản trị viên", children,
+  groups, activeKey, onNavigate, title, search, onSearch, alertCount = 0, onAlertClick, roleLabel = "Quản trị viên", children,
 }) {
   const [menuMo, setMenuMo] = useState(false);
   const [profileMo, setProfileMo] = useState(false);
@@ -36,15 +36,15 @@ export default function AdminWorkspaceLayout({
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F5F2] text-[#17171A]">
+    <div className="ws-compact min-h-screen bg-[#F6F5F2] text-[#17171A]">
       {menuMo ? <button type="button" aria-label="Đóng menu" onClick={() => setMenuMo(false)} className="fixed inset-0 z-[59] bg-black/50 lg:hidden" /> : null}
 
-      <aside className={`fixed inset-y-0 left-0 z-[60] flex w-[270px] flex-col bg-[#0B0B0D] text-white transition-transform duration-200 lg:translate-x-0 ${menuMo ? "translate-x-0" : "-translate-x-full"}`}>
-        <div className="flex h-[72px] shrink-0 items-center gap-3 border-b border-white/10 px-5">
+      <aside className={`fixed inset-y-0 left-0 z-[60] flex w-[288px] flex-col border-r border-[#E6E6E3] bg-[#FAFAF9] text-[#17171A] transition-transform duration-200 lg:translate-x-0 ${menuMo ? "translate-x-0" : "-translate-x-full"}`}>
+        <div className="flex h-[72px] shrink-0 items-center gap-3 border-b border-[#E6E6E3] px-5">
           <img src="/src/assets/img/logo.png" alt="Porsche" className="h-10 w-10 object-contain" />
           <div className="leading-tight">
-                      <p className="text-sm font-extrabold uppercase tracking-tight">Porsche</p>
-            <p className="text-[11px] text-white/60">Bảng quản trị</p>
+            <p className="text-sm font-extrabold uppercase tracking-tight">Porsche</p>
+            <p className="text-[11px] text-[#63635E]">Bảng quản trị</p>
           </div>
           <button type="button" onClick={() => setMenuMo(false)} aria-label="Đóng menu" className="ml-auto rounded-lg p-2 lg:hidden"><X className="h-5 w-5" /></button>
         </div>
@@ -52,7 +52,7 @@ export default function AdminWorkspaceLayout({
         <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
           {groups.map((group) => (
             <div key={group.label}>
-              <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-white/45">{group.label}</p>
+              <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-[#63635E]">{group.label}</p>
               <div className="space-y-1">
                 {group.items.map(({ key, label, icon: Icon, badge }) => (
                   <button
@@ -60,11 +60,11 @@ export default function AdminWorkspaceLayout({
                     type="button"
                     onClick={() => chonMuc(key)}
                     aria-current={activeKey === key ? "page" : undefined}
-                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors ${activeKey === key ? "bg-white/12 text-white" : "text-white/75 hover:bg-white/8"}`}
+                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors ${activeKey === key ? "bg-[#FDE8E8] text-[#AC0021]" : "text-[#4A4A46] hover:bg-[#F1F1EF]"}`}
                   >
                     <Icon className="h-[18px] w-[18px] shrink-0" />
                     <span className="min-w-0 flex-1 truncate">{label}</span>
-                    {badge ? <span className="rounded-full bg-[#AC0021] px-2 py-0.5 text-[10px] font-bold">{badge}</span> : null}
+                    {badge ? <span className="rounded-full bg-[#AC0021] px-2 py-0.5 text-[10px] font-bold text-white">{badge}</span> : null}
                   </button>
                 ))}
               </div>
@@ -72,15 +72,18 @@ export default function AdminWorkspaceLayout({
           ))}
         </nav>
 
-        <div className="border-t border-white/10 p-3">
-          <button type="button" onClick={xuLyDangXuat} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-white/75 hover:bg-white/8">
+        <div className="space-y-1 border-t border-[#E6E6E3] p-3">
+          <button type="button" onClick={() => navigate("/")} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-[#4A4A46] hover:bg-[#F1F1EF]">
+            <Store className="h-[18px] w-[18px]" /> Về trang showroom
+          </button>
+          <button type="button" onClick={xuLyDangXuat} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-[#4A4A46] hover:bg-[#F1F1EF]">
             <LogOut className="h-[18px] w-[18px]" /> Đăng xuất
           </button>
         </div>
       </aside>
 
-      <div className="lg:pl-[270px]">
-        <header className="sticky top-0 z-40 flex h-[72px] items-center gap-3 border-b border-[#E6E6E3] bg-[#FAFAF9]/95 px-4 backdrop-blur sm:px-8">
+      <div className="lg:pl-[288px]">
+        <header className="sticky top-0 z-40 flex h-[72px] items-center gap-3 border-b border-[#E6E6E3] bg-[#FAFAF9]/95 px-4 backdrop-blur sm:px-7">
           <button type="button" onClick={() => setMenuMo(true)} aria-label="Mở menu" className="rounded-lg border border-[#E6E6E3] bg-white p-2 lg:hidden"><Menu className="h-5 w-5" /></button>
           <div className="min-w-0">
             <p className="truncate text-xs text-[#63635E]">Khu quản trị · {roleLabel}</p>
@@ -114,10 +117,9 @@ export default function AdminWorkspaceLayout({
           </div>
         </header>
 
-        <main className="px-4 pb-10 pt-8 sm:px-8">{children}</main>
-        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E6E6E3] px-4 py-5 text-xs text-[#63635E] sm:px-8">
+        <main className="px-4 pb-8 pt-6 sm:px-7">{children}</main>
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E6E6E3] px-4 py-5 text-xs text-[#63635E] sm:px-7">
           <span>© {new Date().getFullYear()} Porsche · Bảng quản trị</span>
-          <span>Dữ liệu hiển thị là dữ liệu thật từ hệ thống</span>
         </footer>
       </div>
     </div>

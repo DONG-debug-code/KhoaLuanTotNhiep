@@ -76,6 +76,7 @@ class AdminController extends Controller
         try {
             $adminId = $request->user()->id;
             $profile = DB::table('admins')->where('id', $adminId)->select('id', 'ho_ten', 'email', 'avatar')->first();
+            $profile->vai_tro = $request->user()->vaiTro?->ma_vai_tro;
             return response()->json(['status' => true, 'data' => $profile], 200);
         } catch (Exception $e) {
             Log::error('Lỗi getProfile Admin: ' . $e->getMessage());

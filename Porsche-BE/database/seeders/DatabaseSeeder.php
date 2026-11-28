@@ -57,6 +57,7 @@ class DatabaseSeeder extends Seeder
             // =========================================================================
             DonHangSeeder::class,
             ChiTietDonHangSeeder::class,
+            DoanhThuDemoSeeder::class,
 
             // =========================================================================
             // Giai đoạn 5: Các bảng lưu lịch sử, tương tác & Nhật ký (Bắt buộc chạy cuối cùng)
