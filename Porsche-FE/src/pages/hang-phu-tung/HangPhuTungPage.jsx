@@ -22,15 +22,17 @@ export function toStoreItem(item, type) {
 }
 
 export function StoreProductCard({ product, onAdd, justAdded, onSelect }) {
+  const isPackage = product.type === "goi_do";
+
   return (
     <article className="flex flex-col overflow-hidden rounded-2xl border border-[#e9e9e6] bg-white transition-shadow hover:shadow-lg">
       <button type="button" onClick={() => onSelect(product)} className="group block w-full flex-1 text-left">
-        <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-[#e7e8e5]">
+        <div className={`relative flex items-center justify-center overflow-hidden bg-[#e7e8e5] ${isPackage ? "aspect-[16/10]" : "aspect-[4/3]"}`}>
           {product.anh ? (
             <img
               src={product.anh}
               alt={product.ten}
-              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+              className={`${isPackage ? "h-[92%] w-[92%] object-contain" : "h-full w-full object-cover"} transition-transform duration-500 group-hover:scale-105`}
               onError={(event) => { event.currentTarget.style.display = "none"; }}
             />
           ) : (

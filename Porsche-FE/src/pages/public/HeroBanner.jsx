@@ -1,49 +1,9 @@
-﻿import React, { useEffect, useRef, useState } from 'react'
+import React from 'react'
 import { BASE_URL } from '../../api/config'
 
 const HERO_VIDEO_URL = `${BASE_URL.replace(/\/api\/?$/, "")}/storage/products/herobanner.mp4`;
 
 export const HeroBanner = ({ data }) => {
-    const videoRef = useRef(null);
-    const [muted, setMuted] = useState(true);
-
-    // Trình duyệt chặn autoplay có tiếng: thử phát có tiếng trước,
-    // nếu bị chặn thì phát tạm không tiếng và bật tiếng ở lần tương tác đầu tiên.
-    useEffect(() => {
-        const video = videoRef.current;
-        if (!video) return undefined;
-
-        const events = ["pointerdown", "keydown", "touchend"];
-        const removeListeners = () => events.forEach((name) => window.removeEventListener(name, unmuteOnInteraction));
-
-        function unmuteOnInteraction() {
-            video.muted = false;
-            video.play().then(() => {
-                setMuted(false);
-                removeListeners();
-            }).catch(() => {});
-        }
-
-        video.muted = false;
-        video.play().then(() => setMuted(false)).catch(() => {
-            video.muted = true;
-            video.play().catch(() => {});
-            setMuted(true);
-            events.forEach((name) => window.addEventListener(name, unmuteOnInteraction));
-        });
-
-        return removeListeners;
-    }, []);
-
-    const toggleMute = (e) => {
-        e.stopPropagation();
-        const video = videoRef.current;
-        if (!video) return;
-        video.muted = !video.muted;
-        setMuted(video.muted);
-        if (video.paused) video.play().catch(() => {});
-    };
-
     const home = data?.data ?? data ?? {};
     const getStat = (keys, fallback) => {
         for (const key of keys) {
@@ -60,24 +20,15 @@ export const HeroBanner = ({ data }) => {
             <div className="absolute inset-0 z-0 bg-[radial-gradient(ellipse_at_30%_20%,rgba(60,20,20,0.4),transparent_60%),linear-gradient(180deg,#1a1a1c_0%,#0d0d0e_60%,#0A0A0B_100%)]" />
 
             <video
-                ref={videoRef}
                 className="absolute inset-0 z-0 w-full h-full object-cover"
                 autoPlay
                 loop
                 playsInline
+                muted
                 onError={(e) => (e.currentTarget.style.display = "none")}
             >
                 <source src={HERO_VIDEO_URL} type="video/mp4" />
             </video>
-
-            <button
-                type="button"
-                onClick={toggleMute}
-                aria-label={muted ? "Bật tiếng video" : "Tắt tiếng video"}
-                className="absolute bottom-6 right-6 z-[3] flex items-center gap-2 bg-black/50 hover:bg-black/70 text-white text-[13px] px-4 py-2 rounded-full border border-white/20 cursor-pointer backdrop-blur"
-            >
-                {muted ? "🔇 Bật tiếng" : "🔊 Tắt tiếng"}
-            </button>
 
             <div className="relative z-[2] flex flex-col min-h-screen">
                 <div className="flex-1 flex flex-col items-start justify-center text-left px-5 min-[861px]:px-12 pt-24 pb-16">

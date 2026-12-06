@@ -268,6 +268,7 @@ class HomePageController extends Controller
                 'goi_do_xes.ten_goi',
                 'goi_do_xes.slug',
                 'goi_do_xes.mo_ta',
+                'goi_do_xes.anh',
                 'goi_do_xes.tong_gia_goc',
                 'goi_do_xes.gia_goi_khuyen_mai',
                 'goi_do_xes.trang_thai',
@@ -290,7 +291,7 @@ class HomePageController extends Controller
             ->groupBy('goi_do_xe_id');
 
         return $goiDos->map(function ($goiDo) use ($anhTheoGoiDo) {
-            $anh = $anhTheoGoiDo->get($goiDo->id, collect())->first();
+            $anh = $goiDo->anh ?: ($anhTheoGoiDo->get($goiDo->id, collect())->first()->duong_dan ?? null);
             $giaKhuyenMai = (float) $goiDo->gia_goi_khuyen_mai;
 
             return [
@@ -302,7 +303,7 @@ class HomePageController extends Controller
                 'gia' => $giaKhuyenMai > 0 ? $giaKhuyenMai : (float) $goiDo->tong_gia_goc,
                 // goi_do_xes không có cột tồn kho; gói đang kích hoạt được coi là còn hàng.
                 'so_luong' => 1,
-                'anh' => $anh ? $anh->duong_dan : null,
+                'anh' => $anh,
             ];
         })->values();
     }

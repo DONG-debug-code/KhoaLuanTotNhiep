@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { BadgeCheck, Search } from "lucide-react";
+import { BadgeCheck } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { CarItem } from "./CarItem";
 import { getXeDangBanClient } from "../../api/PublicApi";
+import { CarCarousel } from "./CarCarousel";
 
 const BO_LOC = ["Tất cả", "911", "718", "Taycan", "Panamera", "Cayenne", "Macan"];
-const SO_XE_MOI_TRANG = 12;
 
 function layDongXe(xe) {
   const tenXe = `${xe.mauXe || ""} ${xe.ten || ""}`.toLocaleLowerCase();
@@ -38,9 +38,6 @@ export const CarDangCo = () => {
   const [danhSachXe, setDanhSachXe] = useState([]);
   const [locDang, setLocDang] = useState("Tất cả");
   const [tuKhoa, setTuKhoa] = useState("");
-  const [giaTu, setGiaTu] = useState("");
-  const [giaDen, setGiaDen] = useState("");
-  const [trang, setTrang] = useState(1);
   const [dangTai, setDangTai] = useState(true);
   const [loi, setLoi] = useState("");
 
@@ -69,7 +66,6 @@ export const CarDangCo = () => {
     if (typeof location.state?.tuKhoa !== "string") return;
     setTuKhoa(location.state.tuKhoa);
     setLocDang("Tất cả");
-    setTrang(1);
   }, [location.key, location.state]);
 
   const xeLoc = danhSachXe.filter((xe) => {
@@ -77,15 +73,8 @@ export const CarDangCo = () => {
     const tuKhoaChuanHoa = tuKhoa.trim().toLocaleLowerCase();
     const khopTuKhoa = !tuKhoaChuanHoa
       || `${xe.ten} ${xe.dong}`.toLocaleLowerCase().includes(tuKhoaChuanHoa);
-    const khopGiaTu = !giaTu || (xe.giaSo !== null && xe.giaSo >= Number(giaTu));
-    const khopGiaDen = !giaDen || (xe.giaSo !== null && xe.giaSo <= Number(giaDen));
-    return khopDong && khopTuKhoa && khopGiaTu && khopGiaDen;
+    return khopDong && khopTuKhoa;
   });
-  const trangCuoi = Math.max(1, Math.ceil(xeLoc.length / SO_XE_MOI_TRANG));
-  const xeHienThi = xeLoc.slice(
-    (trang - 1) * SO_XE_MOI_TRANG,
-    trang * SO_XE_MOI_TRANG
-  );
 
   return (
     <div id="xe-dang-ban" className="scroll-mt-[80px] relative min-h-screen px-[1.3rem] bg-[#FAFAF9] font-sans text-[#17171A]">
@@ -118,60 +107,23 @@ export const CarDangCo = () => {
         </div>
       </div>
 
-      <div className=" my-6 flex w-full flex-wrap gap-2       rounded-[50px] bg-[#F1F1EF] p-1 max-[860px]:mx-5 max-[860px]:my-5">
+      <div className=" my-6 flex w-full flex-wrap gap-2 rounded-[50px] bg-[#F1F1EF] p-1 max-[860px]:mx-5 max-[860px]:my-5">
         {BO_LOC.map((loc) => (
           <button
             key={loc}
             className={`
-                          cursor-pointer rounded-[50px] border-none px-4 py-1.5
-                    text-[13px] font-medium
-                    ${locDang === loc
-                                ? "bg-[#17171A] font-semibold text-white"
-                                : "bg-transparent text-[#4A4A46]"
-                            }
-                `}
-            onClick={() => {
-              setLocDang(loc);
-              setTrang(1);
-            }}
+              cursor-pointer rounded-[50px] border-none px-4 py-1.5
+              text-[13px] font-medium
+              ${locDang === loc
+                ? "bg-[#17171A] font-semibold text-white"
+                : "bg-transparent text-[#4A4A46]"
+              }
+            `}
+            onClick={() => setLocDang(loc)}
           >
             {loc}
           </button>
         ))}
-      </div>
-
-      <div className="mb-6 grid items-end gap-3 sm:grid-cols-[minmax(220px,1fr)_180px_180px]">
-        <label className="relative block">
-          <span className="sr-only">Tìm xe theo tên hoặc dòng xe</span>
-          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A8A85]" />
-          <input
-            type="search"
-            value={tuKhoa}
-            onChange={(event) => { setTuKhoa(event.target.value); setTrang(1); }}
-            placeholder="Tìm tên xe hoặc dòng xe"
-            className="w-full rounded-xl border border-[#DCDCD7] bg-white h-10 pl-10 pr-4 text-[13px] outline-none focus:border-[#17171A]"
-          />
-        </label>
-        <label className="text-[11px] font-semibold text-[#63635E]">
-          Giá từ (VNĐ)
-          <input
-            type="number"
-            min="0"
-            value={giaTu}
-            onChange={(event) => { setGiaTu(event.target.value); setTrang(1); }}
-            className="mt-1 w-full rounded-xl border border-[#DCDCD7] bg-white h-10 px-3.5 text-[13px] font-normal text-[#17171A] outline-none focus:border-[#17171A]"
-          />
-        </label>
-        <label className="text-[11px] font-semibold text-[#63635E]">
-          Giá đến (VNĐ)
-          <input
-            type="number"
-            min="0"
-            value={giaDen}
-            onChange={(event) => { setGiaDen(event.target.value); setTrang(1); }}
-            className="mt-1 w-full rounded-xl border border-[#DCDCD7] bg-white h-10 px-3.5 text-[13px] font-normal text-[#17171A] outline-none focus:border-[#17171A]"
-          />
-        </label>
       </div>
 
       {loi ? <p role="alert" className="text-sm text-red-700">{loi}</p> : null}
@@ -179,36 +131,18 @@ export const CarDangCo = () => {
       {!dangTai && !loi && danhSachXe.length === 0 ? (
         <p className="text-sm text-[#63635E]">Hiện chưa có xe tại showroom.</p>
       ) : null}
-      {!dangTai && !loi && danhSachXe.length > 0 && xeHienThi.length === 0 ? (
+      {!dangTai && !loi && danhSachXe.length > 0 && xeLoc.length === 0 ? (
         <p className="text-sm text-[#63635E]">Không có xe phù hợp với điều kiện tìm kiếm.</p>
       ) : null}
 
-      <div className={`grid grid-cols-[repeat(auto-fill,minmax(360px,1fr))] gap-4 pt-2 ${
-        trangCuoi > 1 ? "pb-8 max-[860px]:pb-6" : "pb-16 max-[860px]:pb-12"
-      }`}>
-        <CarItem xeHienThi={xeHienThi} />
-      </div>
-
-      {trangCuoi > 1 ? (
-        <div className="flex items-center justify-center gap-4 pb-16">
-          <button
-            type="button"
-            disabled={trang <= 1 || dangTai}
-            onClick={() => setTrang((trangHienTai) => Math.max(trangHienTai - 1, 1))}
-            className="flex items-center gap-1 rounded-lg border border-[#DCDCD7] px-4 py-2 text-sm font-semibold disabled:opacity-40"
-          >
-            Trước
-          </button>
-          <span className="text-sm text-[#63635E]">Trang {trang} / {trangCuoi}</span>
-          <button
-            type="button"
-            disabled={trang >= trangCuoi || dangTai}
-            onClick={() => setTrang((trangHienTai) => Math.min(trangHienTai + 1, trangCuoi))}
-            className="flex items-center gap-1 rounded-lg border border-[#DCDCD7] px-4 py-2 text-sm font-semibold disabled:opacity-40"
-          >
-            Sau
-          </button>
-        </div>
+      {/* ===== CAROUSEL (tự chạy, đổi bộ lọc thì quay về xe đầu nhờ key) ===== */}
+      {xeLoc.length > 0 ? (
+        <CarCarousel
+          key={`${locDang}|${tuKhoa}`}
+          className="pb-16 pt-2 max-[860px]:pb-12"
+        >
+          <CarItem xeHienThi={xeLoc} />
+        </CarCarousel>
       ) : null}
     </div>
   );

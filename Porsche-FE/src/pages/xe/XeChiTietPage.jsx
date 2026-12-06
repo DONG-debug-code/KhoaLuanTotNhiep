@@ -10,6 +10,8 @@ import Footer from "../../components/layouts/partials/Footer";
 import { getSanPhamClientById } from "../../api/PublicApi";
 import { HOTLINE_HIEN_THI, HOTLINE_LINK } from "../../constants/shop";
 import ReviewsSection from "../../components/reviews/ReviewsSection";
+import { CarCarousel } from "../public/CarCarousel";
+import ThongSoKyThuat from "./ThongSoKyThuat ";
 
 function chuanHoaTen(ten) {
   return String(ten)
@@ -59,14 +61,6 @@ const TEN_THONG_SO = {
   sacdctoida: "Công suất sạc DC",
 };
 
-const KHOA_SAN_PHAM_DA_HIEN_THI = new Set([
-  "id", "ten", "mau_xe_id", "mauXeId", "mau_xe", "mauXe", "gia", "giaSo",
-  "so_luong", "soLuong", "loai_san_pham", "loaiSanPham", "trang_thai", "slug",
-  "mo_ta", "moTa", "created_at", "updated_at", "thong_so_chi_tiet", "thongSoChiTiet",
-  "mau_sacs", "mauSacs", "anh_san_phams", "anhSanPhams", "anh_360_gallery",
-  "anh360Gallery", "anhGallery", "anh",
-]);
-
 function taoXeTuSanPham(sanPham) {
   const soLuong = Number(sanPham.soLuong) || 0;
   const thongSoChiTiet = sanPham.thongSoChiTiet ?? {};
@@ -90,18 +84,10 @@ function taoXeTuSanPham(sanPham) {
     anh360Gallery: sanPham.anh360Gallery ?? [],
     mauSacs: sanPham.mauSacs ?? [],
     thongSoChiTiet: Object.entries(thongSoChiTiet).map(([khoa, giaTri]) => ({
+      khoa: chuanHoaTen(khoa),
       nhan: TEN_THONG_SO[chuanHoaTen(khoa)] ?? khoa,
       giaTri: dinhDangGiaTri(giaTri),
     })),
-    thongTinKhac: Object.entries(sanPham)
-      .filter(([khoa, giaTri]) => (
-        !KHOA_SAN_PHAM_DA_HIEN_THI.has(khoa)
-        && (giaTri === null || typeof giaTri === "string" || typeof giaTri === "number" || typeof giaTri === "boolean")
-      ))
-      .map(([khoa, giaTri]) => ({
-        nhan: khoa.replace(/_/g, " ").replace(/^./, (chu) => chu.toUpperCase()),
-        giaTri: dinhDangGiaTri(giaTri),
-      })),
   };
 }
 
@@ -114,7 +100,7 @@ export default function XeChiTietPage() {
   const dangTai = ketQua.id !== xeSlug;
   const xe = dangTai ? null : ketQua.xe;
   const loi = dangTai ? "" : ketQua.loi;
-  
+
 
   useEffect(() => {
     let active = true;
@@ -184,7 +170,7 @@ export default function XeChiTietPage() {
     const tongSo = danhSachAnhDangXem.length;
     setAnhDangXem((truoc) => (truoc + huong + tongSo) % tongSo);
   };
-  const xeTuongTu = dangTai ? [] : ketQua.xeTuongTu.slice(0, 4);
+  const xeTuongTu = dangTai ? [] : ketQua.xeTuongTu.slice(0, 8);
 
   return (
     <>
@@ -256,9 +242,8 @@ export default function XeChiTietPage() {
                     key={i}
                     onClick={() => setAnhDangXem(i)}
                     aria-label={`Xem ảnh ${i + 1}`}
-                    className={`h-16 w-24 shrink-0 overflow-hidden rounded-lg border-2 ${
-                      anhDangXem === i ? "border-[#AC0021]" : "border-transparent"
-                    }`}
+                    className={`h-16 w-24 shrink-0 overflow-hidden rounded-lg border-2 ${anhDangXem === i ? "border-[#AC0021]" : "border-transparent"
+                      }`}
                   >
                     <img src={anh} alt={`${xe.ten} - ảnh ${i + 1}`} className="h-full w-full object-cover" onError={(e) => (e.currentTarget.style.display = "none")} />
                   </button>
@@ -347,28 +332,7 @@ export default function XeChiTietPage() {
           </div>
         </div>
 
-        {/* === Thông số kỹ thuật (nền đen) === */}
-        <div className="mt-10 bg-[#0A0A0B] px-[1.3rem] py-8 text-white">
-          <div className="mb-1 text-[11px] font-bold uppercase tracking-wide text-[#AC0021]">
-            Thông số kỹ thuật
-          </div>
-          <h2 className="mb-5 text-[26px] font-extrabold tracking-[-0.3px]">
-            Hiệu năng của {xe.ten}
-          </h2>
-
-          {xe.thongSoChiTiet.length > 0 ? (
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-              {xe.thongSoChiTiet.map(({ nhan, giaTri }) => (
-                <div key={nhan} className="rounded-xl border border-white/10 p-4">
-                  <div className="mb-1 text-[11px] text-[#9A9992]">{nhan}</div>
-                  <div className="text-[14px] font-bold">{giaTri}</div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-[13px] text-[#9A9992]">Đang cập nhật thông số kỹ thuật.</p>
-          )}
-        </div>
+        <ThongSoKyThuat xe={xe} />
 
         {/* === Tổng quan + Thông tin nhanh === */}
         <div className="grid grid-cols-1 gap-10 px-[1.3rem] pt-14 lg:grid-cols-[1.3fr_1fr]">
@@ -452,89 +416,6 @@ export default function XeChiTietPage() {
           </div>
         </div>
 
-        {/* === Hồ sơ kỹ thuật đầy đủ === */}
-        <div className="px-[1.3rem] pt-14">
-          <div className="mb-1 text-[11px] font-bold uppercase tracking-wide text-[#AC0021]">
-            Thông số kỹ thuật
-          </div>
-          <h2 className="mb-3 text-[20px] font-extrabold tracking-[-0.3px]">Hồ sơ kỹ thuật đầy đủ</h2>
-          <p className="mb-5 max-w-[640px] text-[13px] leading-[1.7] text-[#63635E]">
-            Toàn bộ thông số dưới đây được đối chiếu với hồ sơ xuất xưởng của xe và cập nhật theo
-            tình trạng thực tế tại showroom.
-          </p>
-
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <div className="rounded-2xl border border-[#ECECE9] bg-white p-5">
-              <div className="mb-4 flex items-center gap-2.5 font-bold">
-                <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#17171A] text-white">
-                  <Car className="h-4 w-4" />
-                </span>
-                Thông tin sản phẩm
-              </div>
-
-              {[
-                ["Mã sản phẩm", xe.id],
-                ["Tên sản phẩm", xe.ten],
-                ["Dòng xe", xe.dong],
-                ["Mã mẫu xe", xe.mauXeId],
-                ["Giá niêm yết", xe.gia],
-                ["Số lượng", xe.soLuong],
-                ["Loại sản phẩm", xe.loaiSanPham],
-                ["Trạng thái", xe.trangThai],
-                ["Slug", xe.slug],
-                ["Ngày nhập", xe.ngayTao],
-                ["Cập nhật lần cuối", xe.ngayCapNhat],
-                ...xe.thongTinKhac.map(({ nhan, giaTri }) => [nhan, giaTri]),
-              ].map(([nhan, giaTri]) => (
-                <div key={nhan} className="flex items-center justify-between gap-4 border-b border-[#F1F1EF] py-3 text-[13px] last:border-0">
-                  <span className="text-[#63635E]">{nhan}</span>
-                  <span className="text-right font-semibold">{dinhDangGiaTri(giaTri)}</span>
-                </div>
-              ))}
-            </div>
-
-            <div className="rounded-2xl border border-[#ECECE9] bg-white p-5">
-              <div className="mb-4 flex items-center gap-2.5 font-bold">
-                <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#17171A] text-white">
-                  <Palette className="h-4 w-4" />
-                </span>
-                Màu sơn & hình ảnh
-              </div>
-
-              {xe.mauSacs.length > 0 ? xe.mauSacs.map((mau, index) => {
-                const maMau = chuanHoaMaMau(mau.maMau);
-                return (
-                  <div key={`${mau.ten}-${index}`} className="flex items-center justify-between gap-4 border-b border-[#F1F1EF] py-3 text-[13px] last:border-0">
-                    <span className="text-[#63635E]">{mau.ten}</span>
-                    <span className="flex items-center gap-2 font-semibold">
-                      {maMau ? <span aria-hidden="true" className="h-4 w-4 rounded-full border border-black/15" style={{ backgroundColor: maMau }} /> : null}
-                      {maMau ? maMau.toUpperCase() : "Đang cập nhật"}
-                    </span>
-                  </div>
-                );
-              }) : (
-                <div className="py-3 text-[13px] text-[#63635E]">Đang cập nhật</div>
-              )}
-
-              {[
-                ["Số ảnh thường", xe.anhGallery.length],
-                ["Số ảnh 360°", xe.anh360Gallery.length],
-              ].map(([nhan, giaTri]) => (
-                <div key={nhan} className="flex items-center justify-between border-b border-[#F1F1EF] py-3 text-[13px] last:border-0">
-                  <span className="text-[#63635E]">{nhan}</span>
-                  <span className="font-semibold">{giaTri}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="mt-5 flex items-start gap-2 text-[11px] text-[#8A8A85]">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-            Một số trang bị có thể thay đổi theo từng lô xe. Vui lòng liên hệ showroom để xác nhận
-            cấu hình chính xác của xe trước khi quyết định.
-          </div>
-        </div>
-
         {xeTuongTu.length > 0 ? (
           <section className="mt-10 bg-[#F1F1EF] px-[1.3rem] py-8">
             <div className="mb-5">
@@ -549,57 +430,36 @@ export default function XeChiTietPage() {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+            <CarCarousel>
               {xeTuongTu.map((item) => (
                 <Link
                   key={item.id}
                   to={`/xe-dang-ban/${item.id}`}
-                  className="group flex flex-col overflow-hidden rounded-2xl border border-[#ECECE9] bg-white shadow-sm transition-shadow hover:shadow-lg"
+                  className="group relative flex shrink-0 basis-full flex-col items-center text-center sm:basis-[calc((100%-16px)/1.5)] md:basis-[calc((100%-32px)/2.5)]"
                 >
-                  <div className="relative aspect-[4/3] overflow-hidden bg-[#F1F1EF]">
-                    {item.anh ? (
-                      <img
-                        src={item.anh}
-                        alt={item.ten}
-                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                        onError={(event) => { event.currentTarget.style.display = "none"; }}
-                      />
-                    ) : null}
-                    <span className="absolute left-3.5 top-3.5 rounded-full bg-white/90 px-3 py-1 text-[11px] font-semibold text-[#17171A]">
-                      <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-[#2FA84F]" />
-                      {item.trangThai}
-                    </span>
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 bottom-0 top-[38%] bg-[#E4E5E7] opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100"
+                  />
+                  <div className="relative z-10 flex aspect-[16/9] w-full items-center justify-center px-6 pt-4">
+                    <img
+                      src={item.anh}
+                      alt={item.ten}
+                      className="max-h-full max-w-full object-contain mix-blend-multiply transition-transform duration-500 group-hover:scale-105"
+                      onError={(event) => { event.currentTarget.style.display = "none"; }}
+                    />
                   </div>
-                  <div className="flex flex-1 flex-col p-4">
-                    <div className="mb-1 text-[11px] font-semibold tracking-[0.3px] text-[#8A8A85]">
-                      PORSCHE {item.dong}
+                  <div className="relative z-10 px-4 pb-8 pt-3">
+                    <div title={item.ten} className="line-clamp-2 text-[24px] font-light leading-tight text-[#17171A]">
+                      {item.ten}
                     </div>
-                    <div className="mb-3 font-bold">{item.ten}</div>
-                    <div className="grid grid-cols-3 gap-2 border-y border-[#ECECE9] py-3">
-                      {[
-                        ["Số lượng", item.soLuong],
-                        ["Loại", item.loaiSanPham],
-                        ["Ngày nhập", item.ngayTao],
-                      ].map(([nhan, giaTri]) => (
-                        <div key={nhan}>
-                          <div className="text-[11px] text-[#8A8A85]">{nhan}</div>
-                          <div className="mt-1 text-[13px] font-semibold">{giaTri}</div>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="mt-3 flex items-end justify-between gap-3">
-                      <div>
-                        <div className="text-[11px] text-[#8A8A85]">Giá niêm yết từ</div>
-                        <div className="font-extrabold text-[#AC0021]">{item.gia}</div>
-                      </div>
-                      <span className="shrink-0 rounded-lg bg-[#17171A] px-3 py-2 text-[11px] font-semibold text-white">
-                        Xem chi tiết →
-                      </span>
+                    <div className="mt-1 text-[14px] text-[#17171A]">
+                      Giá tiêu chuẩn: {item.gia}*
                     </div>
                   </div>
                 </Link>
               ))}
-            </div>
+            </CarCarousel>
           </section>
         ) : null}
 

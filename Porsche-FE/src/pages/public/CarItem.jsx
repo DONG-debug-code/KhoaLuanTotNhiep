@@ -8,65 +8,33 @@ export const CarItem = ({ xeHienThi }) => {
                 <Link
                     to={`/xe-dang-ban/${xe.slug}`}
                     key={xe.slug}
-                    className="group flex flex-col overflow-hidden rounded-xl border border-[#ECECE9] bg-white shadow-sm transition-shadow duration-300 hover:shadow-lg"
+                    className="group relative flex shrink-0 basis-full flex-col items-center text-center sm:basis-[calc((100%-16px)/1.5)] md:basis-[calc((100%-32px)/2.5)]"
                 >
-                    {/* Image */}
-                    <div className="relative aspect-[4/3] overflow-hidden bg-[linear-gradient(160deg,#F4F4F2_0%,#E4E4E0_100%)]">
+                    {/* Nền xám: chỉ hiện khi rê chuột, bắt đầu từ khoảng giữa thân xe */}
+                    <span
+                        aria-hidden="true"
+                        className="absolute inset-x-0 bottom-0 top-[38%] bg-[#EFF0F2] opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100"
+                    />
+
+                    {/* Ảnh xe (mix-blend-multiply làm nền trắng của ảnh JPG hòa vào nền xám) */}
+                    <div className="relative z-10 flex aspect-[16/9] w-full items-center justify-center px-6 pt-4">
                         <img
                             src={xe.anhGallery?.[0]}
                             alt={xe.ten}
-                            className="relative z-[1] h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-110"
+                            className="max-h-full max-w-full object-contain mix-blend-multiply transition-transform duration-500 ease-out group-hover:scale-105"
                             onError={(e) => {
                                 e.currentTarget.style.display = "none";
                             }}
                         />
-
-                        <span className="absolute left-3.5 top-3.5 z-[2] flex items-center gap-1.5 rounded-full bg-white/90 px-2 py-[1.5px] text-[11px] text-[#17171A]">
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#2FA84F]" />
-                            {xe.trangThai}
-                        </span>
-
-                        {xe.nhan && (
-                            <span className="absolute left-3.5 top-[50px] z-[2] rounded-full bg-[#17171A] px-3 py-[1.5px] text-[11px] text-white">
-                                {xe.nhan}
-                            </span>
-                        )}
                     </div>
 
-                    {/* Info */}
-                    <div className="flex flex-1 flex-col px-5 pb-5 pt-4">
-                        <div className="mb-1 text-[11px] font-semibold tracking-[0.3px] text-[#8A8A85]">
-                            PORSCHE {xe.dong}
-                        </div>
-
-                        <div title={xe.ten} className="mb-2 line-clamp-2 text-[18px] font-bold leading-snug">
+                    {/* Tên + giá */}
+                    <div className="relative z-10 px-4 pb-8 pt-3">
+                        <div title={xe.ten} className="line-clamp-2 text-[24px] font-light leading-tight text-[#17171A]">
                             {xe.ten}
                         </div>
-
-                        <div className="grid grid-cols-3 gap-2 border-y border-[#ECECE9] py-2">
-                            <div>
-                                <div className="text-[11px] text-[#8A8A85]">Số lượng</div>
-                                <div title={xe.soLuongHienThi} className="mt-0.5 line-clamp-2 min-h-[2.5em] text-[13px] font-semibold leading-tight">{xe.soLuongHienThi}</div>
-                            </div>
-                            <div>
-                                <div className="text-[11px] text-[#8A8A85]">Dòng xe</div>
-                                <div title={xe.dongXe} className="mt-0.5 line-clamp-2 min-h-[2.5em] text-[13px] font-semibold leading-tight">{xe.dongXe}</div>
-                            </div>
-                            <div>
-                                <div className="text-[11px] text-[#8A8A85]">Ngày nhập</div>
-                                <div title={xe.ngayNhap} className="mt-0.5 line-clamp-2 min-h-[2.5em] text-[13px] font-semibold leading-tight">{xe.ngayNhap}</div>
-                            </div>
-                        </div>
-
-                        <div className="mt-2 flex items-end justify-between gap-3">
-                            <div>
-                                <div className="text-[11px] text-[#8A8A85]">Giá niêm yết từ</div>
-                                <div className="text-[20px] font-extrabold text-[#AC0021]">{xe.gia}</div>
-                            </div>
-
-                            <span className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[#17171A] px-2 py-2 text-[11px] font-semibold text-white">
-                                Xem chi tiết →
-                            </span>
+                        <div className="mt-1 text-[14px] text-[#17171A]">
+                            Giá tiêu chuẩn: {xe.gia}*
                         </div>
                     </div>
                 </Link>
