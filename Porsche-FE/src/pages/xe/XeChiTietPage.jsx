@@ -9,6 +9,7 @@ import Breadcrumb from "../../components/common/Breadcrumb";
 import Footer from "../../components/layouts/partials/Footer";
 import { getSanPhamClientById } from "../../api/PublicApi";
 import { HOTLINE_HIEN_THI, HOTLINE_LINK } from "../../constants/shop";
+import { SU_KIEN_MO_TRO_LY_AI } from "../../constants/chat";
 import ReviewsSection from "../../components/reviews/ReviewsSection";
 import { CarCarousel } from "../public/CarCarousel";
 import ThongSoKyThuat from "./ThongSoKyThuat ";
@@ -325,7 +326,17 @@ export default function XeChiTietPage() {
               Tặng gói kiểm tra kỹ thuật 111 điểm trước bàn giao
             </div>
 
-            <button className="mt-4 flex w-full items-center justify-between rounded-lg bg-[#17171A] px-5 py-3.5 text-[13px] font-semibold text-white">
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent(SU_KIEN_MO_TRO_LY_AI, {
+                detail: {
+                  mode: "goiDo",
+                  autoSend: true,
+                  prompt: `Tôi đang xem xe ${xe.ten} thuộc dòng ${xe.dong}, giá niêm yết ${xe.gia}. Hãy tư vấn cấu hình phù hợp và cung cấp báo giá tham khảo nếu có dữ liệu đáng tin cậy. Nếu cần thêm thông tin để báo giá chính xác, hãy hỏi tôi.`,
+                },
+              }))}
+              className="mt-4 flex w-full items-center justify-between rounded-lg bg-[#17171A] px-5 py-3.5 text-[13px] font-semibold text-white"
+            >
               Cần tư vấn cấu hình?
               <span>Nhận báo giá →</span>
             </button>

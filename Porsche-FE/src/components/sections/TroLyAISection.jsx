@@ -1,7 +1,14 @@
 import { Wrench, HeartPulse, MessageCircle } from "lucide-react";
+import { SU_KIEN_MO_TRO_LY_AI } from "../../constants/chat";
 
 const GOI_Y_DO_XE = ["Gói độ cho 911 Carrera", "Âm thanh xả sporty hơn", "Nâng cấp treo đường phố"];
 const GOI_Y_BAO_DUONG = ["Xe 15.000 km cần làm gì?", "Khi nào thay dầu PDK?", "Dấu hiệu thay má phanh"];
+
+function moTroLyAI(mode, prompt = "") {
+  window.dispatchEvent(new CustomEvent(SU_KIEN_MO_TRO_LY_AI, {
+    detail: { mode, prompt },
+  }));
+}
 
 export default function TroLyAISection() {
   return (
@@ -33,13 +40,22 @@ export default function TroLyAISection() {
 
           <div className="mb-6 flex flex-wrap gap-2">
             {GOI_Y_DO_XE.map((goiY) => (
-              <button key={goiY} className="rounded-full border border-white/15 px-3.5 py-1.5 text-xs text-[#E8E7E2]">
+              <button
+                key={goiY}
+                type="button"
+                onClick={() => moTroLyAI("goiDo", goiY)}
+                className="rounded-full border border-white/15 px-3.5 py-1.5 text-xs text-[#E8E7E2]"
+              >
                 {goiY}
               </button>
             ))}
           </div>
 
-          <button className="flex items-center gap-2 rounded-lg bg-white px-5 py-3 text-sm font-semibold text-[#0A0A0B]">
+          <button
+            type="button"
+            onClick={() => moTroLyAI("goiDo")}
+            className="flex items-center gap-2 rounded-lg bg-white px-5 py-3 text-sm font-semibold text-[#0A0A0B]"
+          >
             <MessageCircle className="h-4 w-4" />
             Bắt đầu tư vấn
           </button>
@@ -63,13 +79,22 @@ export default function TroLyAISection() {
 
           <div className="mb-6 flex flex-wrap gap-2">
             {GOI_Y_BAO_DUONG.map((goiY) => (
-              <button key={goiY} className="rounded-full border border-white/15 px-3.5 py-1.5 text-xs text-[#E8E7E2]">
+              <button
+                key={goiY}
+                type="button"
+                onClick={() => moTroLyAI("baoDuong", goiY)}
+                className="rounded-full border border-white/15 px-3.5 py-1.5 text-xs text-[#E8E7E2]"
+              >
                 {goiY}
               </button>
             ))}
           </div>
 
-          <button className="flex items-center gap-2 rounded-lg bg-white px-5 py-3 text-sm font-semibold text-[#0A0A0B]">
+          <button
+            type="button"
+            onClick={() => moTroLyAI("baoDuong")}
+            className="flex items-center gap-2 rounded-lg bg-white px-5 py-3 text-sm font-semibold text-[#0A0A0B]"
+          >
             <MessageCircle className="h-4 w-4" />
             Bắt đầu tư vấn
           </button>

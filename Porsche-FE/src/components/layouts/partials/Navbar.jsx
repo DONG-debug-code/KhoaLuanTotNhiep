@@ -134,21 +134,21 @@ export default function Navbar({ luonSang = false }) {
   return (
     <nav
       className={`fixed top-0 left-0 right-0 z-50 flex h-[80px] items-center justify-between
-        px-12 max-[860px]:px-5
+        px-12 max-[860px]:px-5 max-[640px]:px-3
         transition-colors duration-300 ease-in-out border-b
         ${dangSang
           ? "bg-white/95 backdrop-blur border-[#ECECE9] shadow-sm"
           : "bg-transparent border-transparent"
         }`}
     >
-      <button onClick={veTrangChu} className="flex items-center gap-3">
+      <button onClick={veTrangChu} className="flex items-center gap-3 max-[860px]:gap-0">
         <img
           src="/src/assets/img/logo.png"
           alt="Porsche"
           className="h-12 w-auto object-contain max-[860px]:h-9"
         />
         <span
-          className={`text-[20px] font-bold tracking-[0.3em] transition-colors duration-300 max-[860px]:text-[15px]
+          className={`text-[20px] font-bold tracking-[0.3em] transition-colors duration-300 max-[860px]:hidden
             ${dangSang ? "text-[#17171A]" : "text-[#F5F4F1]"}`}
         >
           PORSCHE
@@ -188,26 +188,26 @@ export default function Navbar({ luonSang = false }) {
         })}
       </div>
 
-      <div className="flex items-center gap-3.5">
+      <div className="flex items-center gap-3.5 max-[640px]:gap-1">
         <button
           type="button"
           onClick={() => setTimKiemMo((truoc) => !truoc)}
           aria-label="Tìm kiếm xe"
           aria-expanded={timKiemMo}
-          className={`flex h-10 w-10 items-center justify-center rounded-full transition-colors ${
+          className={`flex h-10 w-10 items-center justify-center rounded-full transition-colors max-[640px]:h-9 max-[640px]:w-9 ${
             dangSang ? "text-[#17171A] hover:bg-[#F1F1EF]" : "text-white hover:bg-white/10"
           }`}
         >
-          {timKiemMo ? <X className="h-5 w-5" /> : <Search className="h-5 w-5" />}
+          {timKiemMo ? <X className="h-5 w-5 max-[640px]:h-4 max-[640px]:w-4" /> : <Search className="h-5 w-5 max-[640px]:h-4 max-[640px]:w-4" />}
         </button>
         <Link
           to="/gio-hang"
           aria-label={`Giỏ hàng, ${itemCount} sản phẩm`}
-          className={`relative flex h-10 w-10 items-center justify-center rounded-full transition-colors ${
+          className={`relative flex h-10 w-10 items-center justify-center rounded-full transition-colors max-[640px]:h-9 max-[640px]:w-9 ${
             dangSang ? "text-[#17171A] hover:bg-[#F1F1EF]" : "text-white hover:bg-white/10"
           }`}
         >
-          <ShoppingBag className="h-5 w-5" />
+          <ShoppingBag className="h-5 w-5 max-[640px]:h-4 max-[640px]:w-4" />
           {itemCount > 0 ? (
             <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#AC0021] px-1 text-[10px] font-bold text-white">
               {itemCount > 99 ? "99+" : itemCount}
@@ -251,10 +251,11 @@ export default function Navbar({ luonSang = false }) {
         ) : (
           <Link
             to="/dang-nhap"
-            className={`cursor-pointer rounded-full border-none px-6 py-2.5 text-sm font-semibold transition-colors duration-300
+            className={`cursor-pointer whitespace-nowrap rounded-full border-none px-6 py-2.5 text-sm font-semibold transition-colors duration-300 max-[860px]:px-3 max-[860px]:py-2 max-[860px]:text-xs max-[640px]:px-2.5 max-[640px]:!text-[11px]
               ${dangSang ? "bg-[#17171A] text-white" : "bg-[#F5F4F1] text-[#0A0A0B]"}`}
           >
-            Đăng nhập ngay
+            <span className="max-[640px]:hidden">Đăng nhập ngay</span>
+            <span className="hidden max-[640px]:inline">Đăng nhập</span>
           </Link>
         )}
       </div>

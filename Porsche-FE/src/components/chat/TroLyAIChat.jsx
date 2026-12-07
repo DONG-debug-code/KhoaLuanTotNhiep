@@ -1,10 +1,10 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { Wrench, HeartPulse, History, Trash2, X, Sparkles, Send, Globe, Headset } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { askPorscheAI, clearAIHistory, getAIHistory } from "../../api/WorkspaceApi";
 import ChatMarkdown from "./ChatMarkdown";
 import StaffChatPanel from "./StaffChatPanel";
-import { SU_KIEN_MO_CHAT_NHAN_VIEN } from "../../constants/chat";
+import { SU_KIEN_MO_CHAT_NHAN_VIEN, SU_KIEN_MO_TRO_LY_AI } from "../../constants/chat";
 
 const SO_TIN_NHAN_NGU_CANH = 10;
 
@@ -85,11 +85,12 @@ export default function TroLyAIChat() {
     khungCuoiRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [tinNhanHienTai, dangMo]);
 
-  const guiTinNhan = async (noiDung) => {
+  const guiTinNhan = useCallback(async (noiDung, tabKey = tabDangChon) => {
     const cauHoi = noiDung.trim();
     if (!cauHoi || dangGui) return;
 
-    const nguCanh = tinNhanHienTai
+    const lichSu = lichSuTinNhan[tabKey] ?? KHONG_TIN_NHAN;
+    const nguCanh = lichSu
       .filter((tin) => !tin.moDau)
       .slice(-SO_TIN_NHAN_NGU_CANH)
       .map((tin) => ({ role: tin.nguoiGui === "khach" ? "user" : "ai", content: tin.noiDung }));
@@ -100,16 +101,16 @@ export default function TroLyAIChat() {
     setNoiDungNhap("");
     setLichSuTinNhan((truoc) => ({
       ...truoc,
-      [tabDangChon]: [...truoc[tabDangChon], { nguoiGui: "khach", noiDung: cauHoi }],
+      [tabKey]: [...(truoc[tabKey] ?? KHONG_TIN_NHAN), { nguoiGui: "khach", noiDung: cauHoi }],
     }));
 
     try {
-      const traLoi = await askPorscheAI(cauHoi, { mode: tab.mode, history: nguCanh });
+      const traLoi = await askPorscheAI(cauHoi, { mode: TAB[tabKey].mode, history: nguCanh });
       if (!traLoi.answer) throw new Error("Trợ lý AI chưa gửi được câu trả lời. Vui lòng thử lại.");
       setLichSuTinNhan((truoc) => ({
         ...truoc,
-        [tabDangChon]: [
-          ...truoc[tabDangChon],
+        [tabKey]: [
+          ...(truoc[tabKey] ?? KHONG_TIN_NHAN),
           { nguoiGui: "ai", noiDung: traLoi.answer, nguon: traLoi.sources },
         ],
       }));
@@ -122,7 +123,22 @@ export default function TroLyAIChat() {
     } finally {
       setDangGui(false);
     }
-  };
+  }, [dangGui, lichSuTinNhan, tabDangChon]);
+
+  useEffect(() => {
+    const moTroLyAI = (event) => {
+      const { mode, prompt = "", autoSend = false } = event.detail ?? {};
+      if (mode !== "goiDo" && mode !== "baoDuong") return;
+      setLichHenChat(null);
+      setTabDangChon(mode);
+      setNoiDungNhap(prompt);
+      setLoiChat("");
+      setDangMo(true);
+      if (autoSend && prompt.trim()) void guiTinNhan(prompt, mode);
+    };
+    window.addEventListener(SU_KIEN_MO_TRO_LY_AI, moTroLyAI);
+    return () => window.removeEventListener(SU_KIEN_MO_TRO_LY_AI, moTroLyAI);
+  }, [guiTinNhan]);
 
   const taiLichSu = async () => {
     if (vaiTro !== "khach-hang" || dangTaiLichSu) return;
