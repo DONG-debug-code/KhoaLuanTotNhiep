@@ -131,18 +131,24 @@ class ChuyenGiaController extends Controller
 
     public function changeStatusChuyenGia(Request $request): JsonResponse
     {
-        $request->validate(['id' => 'required|integer|exists:chuyen_gias,id']);
+        $request->validate([
+            'id' => 'required|integer|exists:chuyen_gias,id',
+            'ly_do' => 'required|string|min:3|max:500',
+        ]);
         try {
             $expert = DB::table('chuyen_gias')->where('id', $request->id)->first();
             $newStatus = ($expert->trang_thai == 1) ? 0 : 1;
-
-            DB::table('chuyen_gias')->where('id', $request->id)->update([
-                'trang_thai' => $newStatus,
-                'updated_at' => now()
-            ]);
-
-            if ($newStatus === 0) {
-                DB::table('personal_access_tokens')->where('tokenable_id', $request->id)->where('tokenable_type', 'like', '%ChuyenGia%')->delete();
+            $error = app(\App\Services\AccountService::class)->setActive(
+                'chuyen_gia',
+                (int) $request->id,
+                $newStatus === 1,
+                $request->user(),
+                $request->ly_do,
+                $request->ip(),
+                $request->userAgent()
+            );
+            if ($error) {
+                return response()->json(['status' => false, 'message' => $error], 422);
             }
 
             return response()->json(['status' => true, 'trang_thai_moi' => $newStatus, 'message' => 'Thay đổi trạng thái chuyên gia thành công.'], 200);
@@ -161,9 +167,31 @@ class ChuyenGiaController extends Controller
         try {
             $user = DB::table('chuyen_gias')->where('email', $request->email)->first();
             if (!$user || !Hash::check($request->password, $user->password)) {
+                app(\App\Services\AuditLogService::class)->record(
+                    null,
+                    'login_failed',
+                    'chuyen_gia',
+                    $user?->id,
+                    null,
+                    ['email' => $request->email, 'result' => 'invalid_credentials'],
+                    null,
+                    $request->ip(),
+                    $request->userAgent()
+                );
                 return response()->json(['status' => false, 'message' => 'Tài khoản hoặc mật khẩu không chính xác.'], 401);
             }
             if ($user->trang_thai != 1) {
+                app(\App\Services\AuditLogService::class)->record(
+                    null,
+                    'login_failed',
+                    'chuyen_gia',
+                    (int) $user->id,
+                    null,
+                    ['email' => $request->email, 'result' => 'locked_account'],
+                    null,
+                    $request->ip(),
+                    $request->userAgent()
+                );
                 return response()->json(['status' => false, 'message' => 'Tài khoản chuyên gia đang bị khóa.'], 403);
             }
 
@@ -177,6 +205,17 @@ class ChuyenGiaController extends Controller
                 'created_at'     => now(),
                 'updated_at'     => now()
             ]);
+            app(\App\Services\AuditLogService::class)->record(
+                (int) $user->id,
+                'login_succeeded',
+                'chuyen_gia',
+                (int) $user->id,
+                null,
+                ['email' => $user->email],
+                null,
+                $request->ip(),
+                $request->userAgent()
+            );
 
             return response()->json([
                 'status' => true,
@@ -488,7 +527,9 @@ class ChuyenGiaController extends Controller
 
     public function changePassword(Request $request): JsonResponse
     {
-        $request->validate(['old_password' => 'required|string', 'password' => 'required|string|min:6|confirmed']);
+        $request->validate(['old_password' => 'required|string', 'password' => 'required|string|min:6|confirmed|different:old_password'], [
+            'password.different' => 'Mật khẩu mới phải khác mật khẩu hiện tại.',
+        ]);
         try {
             $chuyenGiaId = $request->attributes->get('id_chuyen_gia') ?? $request->user()->id;
             $user = DB::table('chuyen_gias')->where('id', $chuyenGiaId)->first();

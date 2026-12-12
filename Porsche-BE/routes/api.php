@@ -29,10 +29,12 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
-Route::post('/dang-nhap', [\App\Http\Controllers\DangNhapController::class, 'login']);
-Route::post('/admin/login', [AdminController::class, 'loginAdmin']);
+Route::post('/dang-nhap', [\App\Http\Controllers\DangNhapController::class, 'login'])->middleware('throttle:10,1');
+Route::post('/admin/login', [AdminController::class, 'loginAdmin'])->middleware('throttle:10,1');
+Route::post('/staff/activate', [\App\Http\Controllers\EmployeeAccessController::class, 'complete'])
+    ->middleware('throttle:5,1');
 
-Route::group(['prefix' => 'admin', 'middleware' => ['auth:sanctum', 'admin.access']], function () {
+Route::group(['prefix' => 'admin', 'middleware' => ['auth:sanctum', 'admin.access', 'admin.2fa', 'admin.module']], function () {
 
     // Hệ thống & Xuất dữ liệu
     Route::post('khach-hang/xuat-excel', [AdminController::class, 'xuatExcelKhachHang']);
@@ -41,6 +43,8 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth:sanctum', 'admin.acces
 
     // Profile Admin
     Route::get('profile/data', [AdminController::class, 'getProfile']);
+    Route::post('profile/2fa/setup', [\App\Http\Controllers\AdminTwoFactorController::class, 'setup'])->middleware('throttle:5,1');
+    Route::post('profile/2fa/enable', [\App\Http\Controllers\AdminTwoFactorController::class, 'enable'])->middleware('throttle:10,1');
     Route::post('profile/update', [AdminController::class, 'updateProfile']);
     Route::post('profile/update-avatar', [AdminController::class, 'updateProfileAvatar']);
     Route::post('profile/change-password', [AdminController::class, 'changePassword']);
@@ -67,18 +71,24 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth:sanctum', 'admin.acces
     Route::get('/nhan-vien/data', [NhanVienController::class, 'getDataNhanVien']);
     Route::post('/nhan-vien/search', [NhanVienController::class, 'searchNhanVien']);
     Route::post('/nhan-vien/create', [NhanVienController::class, 'storeNhanVien'])->middleware('permission:super_admin');
+    Route::post('/nhan-vien/activation/resend', [NhanVienController::class, 'resendActivation'])->middleware('permission:super_admin');
+    Route::post('/nhan-vien/password-reset', [NhanVienController::class, 'requestPasswordReset'])->middleware(['permission:super_admin', 'throttle:5,1']);
     Route::post('/nhan-vien/delete', [NhanVienController::class, 'destroyNhanVien'])->middleware('permission:super_admin');
     Route::post('/nhan-vien/update', [NhanVienController::class, 'updateNhanVien'])->middleware('permission:super_admin');
     Route::post('/nhan-vien/change-status', [NhanVienController::class, 'changeStatusNhanVien'])->middleware('permission:super_admin');
 
     // 🔐 QUẢN LÝ TÀI KHOẢN (khóa/mở khóa, đổi vai trò) - chỉ quản trị viên cao cấp
     Route::get('/workspace/tai-khoan', [\App\Http\Controllers\AccountController::class, 'danhSach'])->middleware('permission:super_admin');
+    Route::get('/tai-khoan/nhat-ky', [\App\Http\Controllers\AuditLogController::class, 'index'])->middleware('permission:super_admin');
     Route::post('/tai-khoan/trang-thai', [\App\Http\Controllers\AccountController::class, 'doiTrangThai'])->middleware('permission:super_admin');
     Route::post('/tai-khoan/doi-vai-tro', [\App\Http\Controllers\AccountController::class, 'doiVaiTro'])->middleware('permission:super_admin');
+    Route::post('/tai-khoan/dang-xuat-phien', [\App\Http\Controllers\AccountController::class, 'dangXuatTatCaPhien'])->middleware('permission:super_admin');
+    Route::post('/tai-khoan/xoa-nhan-vien', [\App\Http\Controllers\AccountController::class, 'xoaNhanVien'])->middleware('permission:super_admin');
 
     // 🏎️ QUẢN LÝ KHÁCH HÀNG & CHỦ XE PORSCHE
     Route::get('/khach-hang/data', [KhachHangController::class, 'getDataKhachHang']);
     Route::post('/khach-hang/create', [KhachHangController::class, 'storeKhachHang']);
+    Route::post('/khach-hang/phan-lead', [KhachHangController::class, 'assignLead']);
     Route::post('/khach-hang/delete', [KhachHangController::class, 'destroyKhachHang']);
     Route::post('/khach-hang/update', [KhachHangController::class, 'updateKhachHang']);
     Route::post('/khach-hang/change-status', [KhachHangController::class, 'changeStatusKhachHang']);
@@ -232,8 +242,8 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth:sanctum', 'admin.acces
 Route::post('chuyen-gia/login', [ChuyenGiaController::class, 'loginChuyenGia']);
 Route::post('chuyen-gia/register', [ChuyenGiaController::class, 'registerChuyenGia']);
 Route::post('chuyen-gia/kich-hoat', [ChuyenGiaController::class, 'kichHoatChuyenGia']);
-Route::post('chuyen-gia/quen-mat-khau', [ChuyenGiaController::class, 'quenMatKhauChuyenGia']);
-Route::post('chuyen-gia/doi-mat-khau', [ChuyenGiaController::class, 'doiMatKhauChuyenGia']);
+Route::post('chuyen-gia/quen-mat-khau', [ChuyenGiaController::class, 'quenMatKhauChuyenGia'])->middleware('throttle:5,1');
+Route::post('chuyen-gia/doi-mat-khau', [ChuyenGiaController::class, 'doiMatKhauChuyenGia'])->middleware('throttle:5,1');
 
 Route::group(['prefix' => '/chuyen-gia', 'middleware' => ['auth:sanctum', 'expert.access']], function () {
     Route::post('logout', [ChuyenGiaController::class, 'logoutChuyenGia']);
@@ -277,8 +287,8 @@ Route::group(['prefix' => '/chuyen-gia', 'middleware' => ['auth:sanctum', 'exper
 Route::post('khach-hang/login', [KhachHangController::class, 'loginKhachHang']);
 Route::post('khach-hang/register', [KhachHangController::class, 'registerKhachHang']);
 Route::post('khach-hang/kich-hoat', [KhachHangController::class, 'kichHoatKhachHang']);
-Route::post('khach-hang/quen-mat-khau', [KhachHangController::class, 'quenMatKhauKhachHang']);
-Route::post('khach-hang/doi-mat-khau', [KhachHangController::class, 'doiMatKhauKhachHang']);
+Route::post('khach-hang/quen-mat-khau', [KhachHangController::class, 'quenMatKhauKhachHang'])->middleware('throttle:5,1');
+Route::post('khach-hang/doi-mat-khau', [KhachHangController::class, 'doiMatKhauKhachHang'])->middleware('throttle:5,1');
 
 Route::group(['prefix' => '/khach-hang', 'middleware' => ['auth:sanctum', 'customer.access']], function () {
     Route::post('logout', [KhachHangController::class, 'logoutKhachHang']);

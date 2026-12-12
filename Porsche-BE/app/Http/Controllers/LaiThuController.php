@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Mail\LaiThuMail;
 use App\Models\Admin;
 use App\Models\User;
+use App\Services\SalesVisibility;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -32,11 +33,13 @@ class LaiThuController extends Controller
             'ho_ten' => 'required|string|max:255',
             'email' => 'required|email|max:255',
             'so_dien_thoai' => ['required', 'string', 'regex:/^[0-9\s\-\+\(\)]{9,20}$/'],
-            'dong_xe' => 'nullable|string|max:100',
+            'dong_xe' => 'required|string|max:100',
             'san_pham_id' => 'nullable|integer|exists:san_phams,id',
             'ngay_hen' => 'required|date_format:Y-m-d',
             'gio_hen' => 'required|date_format:H:i',
             'ghi_chu' => 'nullable|string|max:1000',
+        ], [
+            'dong_xe.required' => 'Vui lòng chọn dòng xe quan tâm.',
         ]);
 
         $now = Carbon::now(self::TZ);
@@ -108,6 +111,12 @@ class LaiThuController extends Controller
     public function adminData(Request $request): JsonResponse
     {
         $query = DB::table('dang_ky_lai_thus')->orderByDesc('id');
+        if ($request->user() instanceof Admin) {
+            $visibleCustomerIds = app(SalesVisibility::class)->visibleCustomerIds($request->user());
+            if ($visibleCustomerIds !== null) {
+                $query->whereIn('user_id', $visibleCustomerIds);
+            }
+        }
         if ($request->filled('trang_thai')) {
             $query->where('trang_thai', (int) $request->input('trang_thai'));
         }

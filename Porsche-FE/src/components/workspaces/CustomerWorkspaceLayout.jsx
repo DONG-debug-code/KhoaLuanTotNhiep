@@ -36,7 +36,7 @@ export default function CustomerWorkspaceLayout({ activeKey, onNavigate, onBook,
   };
 
   return (
-    <div className="ws-compact min-h-screen bg-[#f3f3f1] text-[#17191c]">
+    <div className="ws-compact ws-customer min-h-screen bg-[#f3f3f1] text-[#17191c]">
       {menuMo ? (
         <button
           type="button"

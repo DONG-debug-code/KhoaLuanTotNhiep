@@ -1,111 +1,134 @@
 import { Link } from "react-router-dom";
-import { MapPin, Phone, Mail } from "lucide-react";
-import { FaFacebookF, FaInstagram, FaYoutube, FaTiktok } from "react-icons/fa";
-import { HOTLINE_HIEN_THI, HOTLINE_LINK } from "../../../constants/shop";
+import { FaFacebookF, FaInstagram, FaPinterestP, FaYoutube, FaLinkedinIn } from "react-icons/fa";
+import { FaXTwitter } from "react-icons/fa6";
+import logoPorsche from "../../../assets/img/porsche-logo.png";
 
-const LINK_SHOWROOM = [
-    { ten: "Xe đang bán", duongDan: "/#xe-dang-ban" },
-    { ten: "Hãng phụ tùng & gói độ", duongDan: "/hang-phu-tung" },
-    { ten: "Đội ngũ chuyên gia", duongDan: "/chuyen-gia" },
-    { ten: "Đăng ký lái thử", duongDan: "/#dang-ky-lai-thu" },
+const CUM_LIEN_KET = [
+    {
+        tieuDe: "Locations & Contacts",
+        links: [{ ten: "Get in touch", duongDan: "/#dang-ky-lai-thu" }],
+    },
+    {
+        tieuDe: "Company",
+        links: [
+            { ten: "Career", duongDan: "#" },
+            { ten: "Global Partnership Council", duongDan: "#" },
+            { ten: "Compliance", duongDan: "#" },
+            { ten: "Sustainability", duongDan: "#" },
+            { ten: "Newsroom & Press", duongDan: "#" },
+        ],
+    },
+    {
+        tieuDe: "Porsche on the web",
+        links: [
+            { ten: "Porsche Homepage", duongDan: "https://www.porsche.com" },
+            { ten: "Porsche Configurator", duongDan: "https://configurator.porsche.com" },
+            { ten: "Find New and Pre-owned Vehicles", duongDan: "/#xe-dang-ban" },
+        ],
+    },
 ];
 
-const LINK_DICH_VU = [
-    { ten: "AI tư vấn gói độ", duongDan: "/#tro-ly-ai" },
-    { ten: "AI tư vấn bảo dưỡng", duongDan: "/#tro-ly-ai" },
-    { ten: "Garage của tôi", duongDan: "/garage" },
-    { ten: "Khu quản trị", duongDan: "/admin" },
+const MANG_XA_HOI = [
+    { Icon: FaFacebookF, ten: "Facebook", href: "#" },
+    { Icon: FaInstagram, ten: "Instagram", href: "#" },
+    { Icon: FaPinterestP, ten: "Pinterest", href: "#" },
+    { Icon: FaYoutube, ten: "YouTube", href: "#" },
+    { Icon: FaXTwitter, ten: "X", href: "#" },
+    { Icon: FaLinkedinIn, ten: "LinkedIn", href: "#" },
 ];
+
+const LINK_PHAP_LY = [
+    "Legal Notice.",
+    "Privacy Policy.",
+    "Cookie Policy.",
+    "Open Source Software Notice.",
+    "Whistleblower System.",
+];
+
+function LienKet({ link }) {
+    const className = "block py-[10px] text-[16px] text-white hover:text-[#d5d6d9]";
+    const noiBo = link.duongDan.startsWith("/");
+
+    return noiBo ? (
+        <Link to={link.duongDan} className={className}>
+            {link.ten}
+        </Link>
+    ) : (
+        <a href={link.duongDan} className={className}>
+            {link.ten}
+        </a>
+    );
+}
 
 export default function Footer() {
     return (
-        <footer className="bg-[#FAFAF9] px-[1.3rem] pt-14">
-            <div className="grid grid-cols-1 gap-10 border-b border-[#ECECE9] pb-12 sm:grid-cols-2 lg:grid-cols-4">
-
-                {/* Logo + mô tả + social */}
-                <div>
-                    <div className="mb-4 flex items-center gap-3">
-                        <img className="w-[100px]" src="/src/assets/img/logo.png" alt="" />
-                    </div>
-
-                    <p className="mb-5 max-w-[280px] text-sm leading-[1.7] text-[#63635E]">
-                        Showroom xe Porsche chính hãng kèm dịch vụ độ xe và bảo dưỡng chuyên sâu, cùng hai
-                        trợ lý AI tư vấn 24/7.
-                    </p>
-
-                    <div className="flex gap-2.5">
-                        {[FaFacebookF, FaInstagram, FaYoutube, FaTiktok].map((Icon, i) => (
-                            <a
-                                key={i}
-                                href="#"
-                                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#ECECE9] text-[#17171A] hover:bg-[#F1F1EF]"
-                            >
-                                <Icon className="h-3.5 w-3.5" />
-                            </a>
-                        ))}
-                    </div>
-                </div>
-
-                {/* Showroom */}
-                <div>
-                    <div className="mb-4 text-sm font-bold">Showroom</div>
-                    <div className="flex flex-col gap-3">
-                        {LINK_SHOWROOM.map((link) => (
-                            <Link
-                                key={link.ten}
-                                to={link.duongDan}
-                                className="text-sm text-[#63635E] hover:text-[#17171A]"
-                            >
-                                {link.ten}
-                            </Link>
-                        ))}
-                    </div>
-                </div>
-
-                {/* Dịch vụ */}
-                <div>
-                    <div className="mb-4 text-sm font-bold">Dịch vụ</div>
-                    <div className="flex flex-col gap-3">
-                        {LINK_DICH_VU.map((link) => (
-                            <Link
-                                key={link.ten}
-                                to={link.duongDan}
-                                className="text-sm text-[#63635E] hover:text-[#17171A]"
-                            >
-                                {link.ten}
-                            </Link>
-                        ))}
-                    </div>
-                </div>
-
-                {/* Liên hệ */}
-                <div>
-                    <div className="mb-4 text-sm font-bold">Liên hệ</div>
-                    <div className="flex flex-col gap-3.5">
-                        <div className="flex items-start gap-2.5 text-sm text-[#63635E]">
-                            <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
-                            88 Nguyễn Hữu Cảnh, Quận 1, TP. Hồ Chí Minh
-                        </div>
-                        <div className="flex items-center gap-2.5 text-sm text-[#63635E]">
-                            <Phone className="h-4 w-4 shrink-0" />
-                            <a href={HOTLINE_LINK}>{HOTLINE_HIEN_THI}</a>
-                        </div>
-                        <div className="flex items-center gap-2.5 text-sm text-[#63635E]">
-                            <Mail className="h-4 w-4 shrink-0" />
-                            sales@duanxe.vn
-                        </div>
-                    </div>
+        <footer className="bg-[#010205] px-[1.3rem] pb-8 pt-10 text-white md:px-[calc(12%-30px)]">
+            {/* Region / Language */}
+            <div className="mb-14">
+                <div className="mb-4 text-sm text-[#d5d6d9]">Current Region / Language</div>
+                <div className="flex items-center gap-4">
+                    <span className="flex h-[35px] w-[35px] items-center justify-center rounded-full border border-[#555] bg-[#e3001b] text-[15px] leading-none text-[#ffde00]">
+                        ★
+                    </span>
+                    <span className="text-base">Vietnam / English</span>
+                    <a href="#" className="text-base underline underline-offset-2">
+                        Change
+                    </a>
                 </div>
             </div>
 
-            {/* Copyright bar */}
-            <div className="flex flex-col justify-center gap-3 py-6 text-xs text-[#8A8A85] sm:flex-row sm:items-center">
-                <span>© 2026 Porsche thông tin. Giá và tồn kho sản phẩm được xác nhận theo dữ liệu showroom.</span>
+            {/* 3 cột liên kết */}
+            <div className="mb-16 grid grid-cols-1 gap-10 md:grid-cols-3">
+                {CUM_LIEN_KET.map((cum) => (
+                    <div key={cum.tieuDe}>
+                        <div className="mb-3 text-sm text-[#d5d6d9]">{cum.tieuDe}</div>
+                        <div className="flex flex-col">
+                            {cum.links.map((link) => (
+                                <LienKet key={link.ten} link={link} />
+                            ))}
+                        </div>
+                    </div>
+                ))}
+            </div>
 
-                <div className="flex gap-5">
-                    <a href="#" className="hover:text-[#17171A]">Điều khoản</a>
-                    <a href="#" className="hover:text-[#17171A]">Bảo mật</a>
+            {/* Social */}
+            <div className="mb-14 flex items-center gap-[30px]">
+                {MANG_XA_HOI.map(({ Icon, ten, href }) => (
+                    <a
+                        key={ten}
+                        href={href}
+                        aria-label={ten}
+                        className="flex h-[42px] w-[42px] items-center justify-center text-white hover:text-[#d5d6d9]"
+                    >
+                        <Icon className="h-[18px] w-[18px]" />
+                    </a>
+                ))}
+            </div>
+
+            {/* Copyright + pháp lý */}
+            <div className="text-[#d5d6d9]">
+                <p className="mb-3 text-base">© 2026 Porsche Asia Pacific Pte Ltd.</p>
+
+                <div className="mb-5 flex flex-wrap gap-x-1.5 gap-y-1 text-base">
+                    {LINK_PHAP_LY.map((ten) => (
+                        <a key={ten} href="#" className="underline underline-offset-2 hover:text-white">
+                            {ten}
+                        </a>
+                    ))}
                 </div>
+
+                <p className="text-sm">
+                    Porsche Connect is available in Singapore, Malaysia and New Zealand.
+                </p>
+            </div>
+
+            {/* Logo PORSCHE giữa đáy */}
+            <div className="mt-20 flex justify-center">
+                <img
+                    src={logoPorsche}
+                    alt="Porsche"
+                    className="w-[250px] max-w-full"
+                />
             </div>
         </footer>
     );

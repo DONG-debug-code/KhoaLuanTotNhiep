@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { LockKeyhole, Mail, ShieldCheck } from "lucide-react";
+import { LockKeyhole, Mail, ShieldCheck, KeyRound } from "lucide-react";
 import {
   AuthDivider,
   AuthError,
@@ -22,6 +22,8 @@ export default function DangNhapPage() {
   const location = useLocation();
   const [email, setEmail] = useState("");
   const [matKhau, setMatKhau] = useState("");
+  const [maTotp, setMaTotp] = useState("");
+  const [canTotp, setCanTotp] = useState(false);
   const [loi, setLoi] = useState("");
   const [ghiNho, setGhiNho] = useState(false);
   const pendingCartItem = location.state?.pendingCartItem;
@@ -29,9 +31,10 @@ export default function DangNhapPage() {
   const xuLyDangNhap = async (event) => {
     event.preventDefault();
     setLoi("");
-    const ketQua = await dangNhap(email, matKhau);
+    const ketQua = await dangNhap(email, matKhau, maTotp);
 
     if (ketQua.status) {
+      setCanTotp(false);
       const laKhach = ketQua.vai_tro === "khach-hang";
       const returnPath = laKhach
         ? location.state?.from?.pathname || DUONG_DAN_VAI_TRO["khach-hang"]
@@ -41,6 +44,9 @@ export default function DangNhapPage() {
         state: laKhach ? (pendingCartItem ? { pendingCartItem } : location.state?.from?.state) : undefined,
       });
     } else {
+      if (ketQua.code === "two_factor_code_required") {
+        setCanTotp(true);
+      }
       setLoi(ketQua.message || "Đăng nhập thất bại. Vui lòng kiểm tra lại email/mật khẩu.");
     }
   };
@@ -71,6 +77,17 @@ export default function DangNhapPage() {
           placeholder="Nhập mật khẩu"
           autoComplete="current-password"
         />
+        {canTotp ? (
+          <AuthField
+            label="Mã xác thực hai bước"
+            icon={KeyRound}
+            type="text"
+            value={maTotp}
+            onChange={(event) => setMaTotp(event.target.value.replace(/\D/g, "").slice(0, 6))}
+            placeholder="Nhập mã 6 chữ số"
+            autoComplete="one-time-code"
+          />
+        ) : null}
         <div className="-mt-1 flex items-center justify-between text-[13px]">
           <label className="flex cursor-pointer items-center gap-2 text-[#666970]">
             <input

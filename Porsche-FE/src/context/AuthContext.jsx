@@ -30,10 +30,10 @@ export function AuthProvider({ children }) {
      * Đăng nhập thật qua API. Trả về nguyên response {status, message, ...}
      * để trang DangNhapPage tự quyết định hiện lỗi gì, không ném exception.
      */
-    const dangNhap = useCallback(async (email, password) => {
+    const dangNhap = useCallback(async (email, password, totpCode) => {
         setDangTai(true);
         try {
-            const ketQua = await dangNhapTheoEmail(email, password);
+            const ketQua = await dangNhapTheoEmail(email, password, totpCode);
 
             if (ketQua.status && ketQua.access_token) {
                 const thongTinNguoiDung = {
@@ -51,7 +51,7 @@ export function AuthProvider({ children }) {
         } catch (err) {
             // Lỗi mạng / lỗi không mong muốn (BE lỗi 500...) — vẫn trả dạng đồng nhất
             const message = getApiErrorMessage(err, "Không thể kết nối máy chủ. Vui lòng thử lại.");
-            return { status: false, message };
+            return { status: false, message, code: err?.response?.data?.code };
         } finally {
             setDangTai(false);
         }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Admin;
 use App\Services\ChatService;
+use App\Services\SalesVisibility;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -91,12 +92,20 @@ class ChatController extends Controller
     // ------------------------------------------------------------------ Nhân viên
 
     /** Hàng đợi chat: cuộc đang chờ/đang trao đổi và các cuộc vừa kết thúc gần đây. */
-    public function nhanVienDanhSach(): JsonResponse
+    public function nhanVienDanhSach(Request $request): JsonResponse
     {
-        $rows = DB::table('cuoc_tro_chuyens as c')
+        $query = DB::table('cuoc_tro_chuyens as c')
             ->join('users as u', 'u.id', '=', 'c.user_id')
             ->leftJoin('admins as a', 'a.id', '=', 'c.nhan_vien_id')
-            ->leftJoin('phieu_dat_lichs as p', 'p.id', '=', 'c.id_phieu_dat_lich')
+            ->leftJoin('phieu_dat_lichs as p', 'p.id', '=', 'c.id_phieu_dat_lich');
+        $staff = $request->user();
+        if ($staff instanceof Admin) {
+            $visibleCustomerIds = app(SalesVisibility::class)->visibleCustomerIds($staff);
+            if ($visibleCustomerIds !== null) {
+                $query->whereIn('c.user_id', $visibleCustomerIds);
+            }
+        }
+        $rows = $query
             ->where(function ($query) {
                 $query->where('c.trang_thai', '!=', 'dong')->orWhere('c.last_message_at', '>=', now()->subDays(7));
             })
@@ -116,7 +125,7 @@ class ChatController extends Controller
     public function nhanVienTinNhan(Request $request, int $id): JsonResponse
     {
         $conversation = DB::table('cuoc_tro_chuyens')->where('id', $id)->first();
-        if (!$conversation) {
+        if (!$conversation || !$this->staffCanAccessConversation($request, $conversation)) {
             return response()->json(['status' => false, 'message' => 'Không tìm thấy cuộc trò chuyện.'], 404);
         }
 
@@ -128,7 +137,7 @@ class ChatController extends Controller
         $data = $request->validate(['noi_dung' => 'required|string|max:2000']);
         $staff = $request->user();
         $conversation = DB::table('cuoc_tro_chuyens')->where('id', $id)->first();
-        if (!$conversation || !($staff instanceof Admin)) {
+        if (!$conversation || !($staff instanceof Admin) || !$this->staffCanAccessConversation($request, $conversation)) {
             return response()->json(['status' => false, 'message' => 'Không tìm thấy cuộc trò chuyện.'], 404);
         }
         if ($conversation->trang_thai === 'dong') {
@@ -142,6 +151,11 @@ class ChatController extends Controller
 
     public function nhanVienNhan(Request $request, int $id): JsonResponse
     {
+        $conversation = DB::table('cuoc_tro_chuyens')->where('id', $id)->first();
+        if (!$conversation || !$this->staffCanAccessConversation($request, $conversation)) {
+            return response()->json(['status' => false, 'message' => 'Không tìm thấy cuộc trò chuyện đang mở.'], 404);
+        }
+
         $updated = DB::table('cuoc_tro_chuyens')->where('id', $id)->where('trang_thai', '!=', 'dong')
             ->update(['nhan_vien_id' => $request->user()->id, 'trang_thai' => 'dang', 'updated_at' => now()]);
 
@@ -150,8 +164,12 @@ class ChatController extends Controller
             : response()->json(['status' => false, 'message' => 'Không tìm thấy cuộc trò chuyện đang mở.'], 404);
     }
 
-    public function nhanVienDong(int $id): JsonResponse
+    public function nhanVienDong(Request $request, int $id): JsonResponse
     {
+        $conversation = DB::table('cuoc_tro_chuyens')->where('id', $id)->first();
+        if (!$conversation || !$this->staffCanAccessConversation($request, $conversation)) {
+            return response()->json(['status' => false, 'message' => 'Không tìm thấy cuộc trò chuyện.'], 404);
+        }
         $updated = DB::table('cuoc_tro_chuyens')->where('id', $id)->update(['trang_thai' => 'dong', 'updated_at' => now()]);
 
         return $updated
@@ -164,6 +182,18 @@ class ChatController extends Controller
     private function customerConversation(Request $request, int $id): ?object
     {
         return DB::table('cuoc_tro_chuyens')->where('id', $id)->where('user_id', $request->user()->id)->first();
+    }
+
+    private function staffCanAccessConversation(Request $request, object $conversation): bool
+    {
+        $staff = $request->user();
+        if (!$staff instanceof Admin) {
+            return false;
+        }
+
+        $visibleCustomerIds = app(SalesVisibility::class)->visibleCustomerIds($staff);
+
+        return $visibleCustomerIds === null || in_array((int) $conversation->user_id, $visibleCustomerIds, true);
     }
 
     private function messagesResponse(Request $request, object $conversation, string $viewer): JsonResponse

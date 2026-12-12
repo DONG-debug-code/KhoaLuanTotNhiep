@@ -9,7 +9,7 @@ class AccountRole
     public const EXPERT = 'chuyen-gia';
     public const CUSTOMER = 'khach-hang';
 
-    // Vai trò được suy ra từ nhãn đầu tiên của tên miền: @porsche.vn, @staff.vn, @tuner.vn, còn lại là khách hàng.
+    // These legacy domain labels are reserved for internal accounts; login resolves by account table.
     public static function fromEmail(string $email): string
     {
         $domain = strtolower(substr(strrchr($email, '@') ?: '', 1));

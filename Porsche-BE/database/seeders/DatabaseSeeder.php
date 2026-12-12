@@ -22,6 +22,7 @@ class DatabaseSeeder extends Seeder
             PermissionSeeder::class,
             VaiTroSeeder::class,
             RolePermissionSeeder::class,
+            DemoStaffSeeder::class,
             UserSeeder::class,
 
             // 💡 VỊ TRÍ 1: Thêm Seeder cấu hình AI mặc định (System Prompt & Temperature) tại đây

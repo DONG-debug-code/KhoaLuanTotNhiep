@@ -284,6 +284,22 @@ class ChuyenGiaWorkspaceController extends Controller
             'thong_so.*.truoc' => 'nullable|string|max:120',
             'thong_so.*.hien_tai' => 'nullable|string|max:120',
         ]);
+
+        foreach ($validated['thong_so'] as $index => $item) {
+            if (!in_array(mb_strtolower(trim($item['hang_muc'])), ['dyno', 'công suất', 'mô-men xoắn'], true)) {
+                continue;
+            }
+
+            foreach (['truoc', 'hien_tai'] as $field) {
+                $value = trim((string) ($item[$field] ?? ''));
+                if ($value !== '' && !preg_match('/^\d+(?:[.,]\d+)?(?:\s*[\p{L}%]+(?:\/[\p{L}]+)?)?$/u', $value)) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        "thong_so.{$index}.{$field}" => "Giá trị {$item['hang_muc']} phải là số, có thể kèm đơn vị.",
+                    ]);
+                }
+            }
+        }
+
         $expertId = $this->expertId($request);
 
         $isMine = DB::table('phieu_dat_lichs')->where('id_chuyen_gia', $expertId)->get()

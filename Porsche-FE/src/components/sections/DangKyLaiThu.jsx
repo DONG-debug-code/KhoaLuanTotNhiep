@@ -152,9 +152,12 @@ export default function DangKyLaiThu() {
                     </div>
 
                     <div className="mt-5">
-                        <label className="mb-1.5 block text-sm font-semibold">Dòng xe quan tâm</label>
+                        <label className="mb-1.5 block text-sm font-semibold">
+                            Dòng xe quan tâm <span className="text-[#E23C3C]">*</span>
+                        </label>
                         <select
                             value={form.dong_xe}
+                            required
                             onChange={capNhat("dong_xe")}
                             className="w-full rounded-lg border border-[#ECECE9] px-4 py-3 text-sm text-[#17171A] outline-none focus:border-[#17171A]"
                         >

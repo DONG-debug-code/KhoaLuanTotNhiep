@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use App\Support\Permissions;
 
 class PermissionSeeder extends Seeder
 {
@@ -13,19 +14,35 @@ class PermissionSeeder extends Seeder
      */
     public function run(): void
     {
-        DB::table('permissions')->insert([
-            ['ten_chuc_nang' => 'Xem sản phẩm', 'ma_chuc_nang' => 'xem_san_pham', 'created_at' => now(), 'updated_at' => now()],
-            ['ten_chuc_nang' => 'Tạo sản phẩm', 'ma_chuc_nang' => 'tao_san_pham', 'created_at' => now(), 'updated_at' => now()],
-            ['ten_chuc_nang' => 'Sửa sản phẩm', 'ma_chuc_nang' => 'sua_san_pham', 'created_at' => now(), 'updated_at' => now()],
-            ['ten_chuc_nang' => 'Xóa sản phẩm', 'ma_chuc_nang' => 'xoa_san_pham', 'created_at' => now(), 'updated_at' => now()],
+        foreach (Permissions::allPermissionCodes() as $code) {
+            DB::table('permissions')->insertOrIgnore([
+                'ten_chuc_nang' => $this->labelFor($code),
+                'ma_chuc_nang' => $code,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            DB::table('permissions')->where('ma_chuc_nang', $code)->update([
+                'ten_chuc_nang' => $this->labelFor($code),
+                'updated_at' => now(),
+            ]);
+        }
+    }
 
-            ['ten_chuc_nang' => 'Tạo đơn hàng', 'ma_chuc_nang' => 'tao_don_hang', 'created_at' => now(), 'updated_at' => now()],
-            ['ten_chuc_nang' => 'Xem đơn hàng', 'ma_chuc_nang' => 'xem_don_hang', 'created_at' => now(), 'updated_at' => now()],
-            ['ten_chuc_nang' => 'Xử lý đơn hàng', 'ma_chuc_nang' => 'xu_ly_don_hang', 'created_at' => now(), 'updated_at' => now()],
+    private function labelFor(string $code): string
+    {
+        $labels = [
+            'xem_san_pham' => 'Xem sản phẩm',
+            'tao_san_pham' => 'Tạo sản phẩm',
+            'sua_san_pham' => 'Sửa sản phẩm',
+            'xoa_san_pham' => 'Xóa sản phẩm',
+            'tao_don_hang' => 'Tạo đơn hàng',
+            'xem_don_hang' => 'Xem đơn hàng',
+            'xu_ly_don_hang' => 'Xử lý đơn hàng',
+            'quan_ly_user' => 'Quản lý người dùng',
+            'quan_ly_kho' => 'Quản lý kho',
+            'quan_ly_bai_viet' => 'Quản lý bài viết',
+        ];
 
-            ['ten_chuc_nang' => 'Quản lý người dùng', 'ma_chuc_nang' => 'quan_ly_user', 'created_at' => now(), 'updated_at' => now()],
-            ['ten_chuc_nang' => 'Quản lý kho', 'ma_chuc_nang' => 'quan_ly_kho', 'created_at' => now(), 'updated_at' => now()],
-            ['ten_chuc_nang' => 'Quản lý bài viết', 'ma_chuc_nang' => 'quan_ly_bai_viet', 'created_at' => now(), 'updated_at' => now()],
-        ]);
+        return $labels[$code] ?? str_replace('.', ' - ', $code);
     }
 }

@@ -9,7 +9,7 @@ class VaiTroSeeder extends Seeder
 {
     public function run(): void
     {
-        DB::table('vai_tros')->insert([
+        $roles = [
             // 1. Quản trị & Ban điều hành (Executive & Management)
             [
                 'ten' => 'Super Admin',
@@ -108,6 +108,18 @@ class VaiTroSeeder extends Seeder
                 'ma_vai_tro' => 'customer',
                 'mo_ta' => 'Tài khoản người dùng chuẩn trên ứng dụng/website'
             ],
-        ]);
+        ];
+
+        foreach ($roles as $role) {
+            DB::table('vai_tros')->insertOrIgnore($role + [
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            DB::table('vai_tros')->where('ma_vai_tro', $role['ma_vai_tro'])->update([
+                'ten' => $role['ten'],
+                'mo_ta' => $role['mo_ta'],
+                'updated_at' => now(),
+            ]);
+        }
     }
 }

@@ -17,7 +17,7 @@ class CustomerVoucherTest extends TestCase
     {
         parent::setUp();
 
-        foreach (['user_vouchers', 'lich_su_su_dung_phieus', 'phieu_giam_gias', 'users', 'vai_tros'] as $table) {
+        foreach (['thong_so_tuning_xes', 'xe_khach_hangs', 'user_vouchers', 'lich_su_su_dung_phieus', 'phieu_giam_gias', 'users', 'vai_tros'] as $table) {
             Schema::dropIfExists($table);
         }
 
@@ -37,6 +37,31 @@ class CustomerVoucherTest extends TestCase
             $table->string('ma_kich_hoat')->nullable();
             $table->string('avatar')->nullable();
             $table->text('dia_chi')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('xe_khach_hangs', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('user_id');
+            $table->string('ten_xe');
+            $table->string('bien_so_xe');
+            $table->string('dong_xe')->nullable();
+            $table->unsignedInteger('nam_san_xuat')->nullable();
+            $table->string('mau_sac')->nullable();
+            $table->string('so_khung')->nullable();
+            $table->unsignedInteger('so_km')->nullable();
+            $table->string('ghi_chu')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('thong_so_tuning_xes', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_chuyen_gia');
+            $table->string('khach_key', 60);
+            $table->string('bien_so_xe', 30)->default('');
+            $table->string('hang_muc', 60);
+            $table->string('gia_tri_truoc')->nullable();
+            $table->string('gia_tri_hien_tai')->nullable();
             $table->timestamps();
         });
 
@@ -70,7 +95,7 @@ class CustomerVoucherTest extends TestCase
 
     protected function tearDown(): void
     {
-        foreach (['user_vouchers', 'lich_su_su_dung_phieus', 'phieu_giam_gias', 'users', 'vai_tros'] as $table) {
+        foreach (['thong_so_tuning_xes', 'xe_khach_hangs', 'user_vouchers', 'lich_su_su_dung_phieus', 'phieu_giam_gias', 'users', 'vai_tros'] as $table) {
             Schema::dropIfExists($table);
         }
 
@@ -146,5 +171,68 @@ class CustomerVoucherTest extends TestCase
         $profileWelcome = collect($profile['data']['vouchers'])->firstWhere('code', 'CHAOMUNG5');
         $this->assertSame(now()->addDays(30)->toDateString(), substr((string) $profileWelcome['ngay_ket_thuc'], 0, 10));
         $this->assertNotEmpty($profile['data']['profile']['created_at']);
+    }
+
+    public function test_customer_profile_includes_latest_tuning_specs_for_owned_vehicle_only(): void
+    {
+        $userId = DB::table('users')->insertGetId([
+            'ho_ten' => 'Chủ xe',
+            'email' => 'owner@example.com',
+            'so_dien_thoai' => '0900000001',
+            'password' => 'secret',
+            'vai_tro_id' => 3,
+            'trang_thai' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('xe_khach_hangs')->insert([
+            'user_id' => $userId,
+            'ten_xe' => '911 Carrera',
+            'bien_so_xe' => '51A-123.45',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('thong_so_tuning_xes')->insert([
+            [
+                'id_chuyen_gia' => 4,
+                'khach_key' => 'u' . $userId,
+                'bien_so_xe' => '51a-123.45',
+                'hang_muc' => 'Công suất',
+                'gia_tri_truoc' => '385 PS',
+                'gia_tri_hien_tai' => '420 PS',
+                'created_at' => now()->subDay(),
+                'updated_at' => now()->subDay(),
+            ],
+            [
+                'id_chuyen_gia' => 5,
+                'khach_key' => 'u' . $userId,
+                'bien_so_xe' => '51A-123.45',
+                'hang_muc' => 'Công suất',
+                'gia_tri_truoc' => '385 PS',
+                'gia_tri_hien_tai' => '430 PS',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'id_chuyen_gia' => 4,
+                'khach_key' => 'u999',
+                'bien_so_xe' => '51A-123.45',
+                'hang_muc' => 'ECU',
+                'gia_tri_truoc' => 'Stock',
+                'gia_tri_hien_tai' => 'Stage 2',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ]);
+
+        $request = Request::create('/api/khach-hang/profile/data', 'GET');
+        $request->attributes->set('id_khach_hang', $userId);
+        $profile = app(KhachHangController::class)->getProfile($request)->getData(true);
+        $vehicle = $profile['data']['garage'][0];
+
+        $this->assertSame('51A-123.45', $vehicle['bien_so_xe']);
+        $this->assertCount(1, $vehicle['thong_so_tuning']);
+        $this->assertSame('Công suất', $vehicle['thong_so_tuning'][0]['hang_muc']);
+        $this->assertSame('430 PS', $vehicle['thong_so_tuning'][0]['hien_tai']);
     }
 }

@@ -12,7 +12,7 @@ use Tests\TestCase;
 
 class AccountManagementTest extends TestCase
 {
-    private const TABLES = ['nhat_ky_tai_khoans', 'personal_access_tokens', 'chuyen_gias', 'users', 'admins', 'vai_tros'];
+    private const TABLES = ['audit_logs', 'nhat_ky_tai_khoans', 'personal_access_tokens', 'chuyen_gias', 'users', 'admins', 'vai_tros'];
 
     protected function setUp(): void
     {
@@ -34,7 +34,25 @@ class AccountManagementTest extends TestCase
             $table->string('so_dien_thoai')->nullable();
             $table->unsignedBigInteger('vai_tro_id');
             $table->tinyInteger('trang_thai')->default(1);
+            $table->string('account_status')->default('active');
+            $table->boolean('is_demo')->default(false);
+            $table->unsignedBigInteger('manager_id')->nullable();
+            $table->date('start_date')->nullable();
+            $table->timestamp('deleted_at')->nullable();
             $table->timestamps();
+        });
+        Schema::create('audit_logs', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('actor_id')->nullable();
+            $table->string('action');
+            $table->string('target_type')->nullable();
+            $table->unsignedBigInteger('target_id')->nullable();
+            $table->json('old_value')->nullable();
+            $table->json('new_value')->nullable();
+            $table->text('reason')->nullable();
+            $table->string('ip')->nullable();
+            $table->text('user_agent')->nullable();
+            $table->timestamp('created_at')->nullable();
         });
         Schema::create('users', function (Blueprint $table) {
             $table->id();
@@ -69,9 +87,9 @@ class AccountManagementTest extends TestCase
             ['id' => 17, 'ten' => 'Khách hàng', 'ma_vai_tro' => 'customer'],
         ]);
         DB::table('admins')->insert([
-            ['id' => 1, 'ho_ten' => 'Root', 'email' => 'root@porsche.vn', 'vai_tro_id' => 1],
-            ['id' => 2, 'ho_ten' => 'Lan', 'email' => 'lan@staff.vn', 'vai_tro_id' => 7],
-            ['id' => 3, 'ho_ten' => 'Điều hành', 'email' => 'dh@porsche.vn', 'vai_tro_id' => 2],
+            ['id' => 1, 'ho_ten' => 'Root', 'email' => 'root@gmail.com', 'vai_tro_id' => 1],
+            ['id' => 2, 'ho_ten' => 'Lan', 'email' => 'lan@gmail.com', 'vai_tro_id' => 7],
+            ['id' => 3, 'ho_ten' => 'Điều hành', 'email' => 'dh@outlook.com', 'vai_tro_id' => 2],
         ]);
         DB::table('users')->insert(['id' => 10, 'ho_ten' => 'Khách A', 'email' => 'a@gmail.com']);
         DB::table('chuyen_gias')->insert(['id' => 20, 'ho_ten' => 'Tuner', 'email' => 't@tuner.vn']);
@@ -106,11 +124,11 @@ class AccountManagementTest extends TestCase
         $this->assertSame(0, DB::table('personal_access_tokens')->where('tokenable_type', 'App\\Models\\User')->count());
         $this->assertSame(2, DB::table('personal_access_tokens')->count());
 
-        $this->assertSame(200, $controller->doiTrangThai($this->asRoot('/x', ['loai' => 'chuyen_gia', 'id' => 20, 'khoa' => true]))->getStatusCode());
-        $this->assertSame(200, $controller->doiTrangThai($this->asRoot('/x', ['loai' => 'nhan_vien', 'id' => 2, 'khoa' => true]))->getStatusCode());
+        $this->assertSame(200, $controller->doiTrangThai($this->asRoot('/x', ['loai' => 'chuyen_gia', 'id' => 20, 'khoa' => true, 'ly_do' => 'Rà soát tài khoản']))->getStatusCode());
+        $this->assertSame(200, $controller->doiTrangThai($this->asRoot('/x', ['loai' => 'nhan_vien', 'id' => 2, 'khoa' => true, 'ly_do' => 'Rà soát tài khoản']))->getStatusCode());
         $this->assertSame(0, DB::table('personal_access_tokens')->count());
 
-        $controller->doiTrangThai($this->asRoot('/x', ['loai' => 'khach_hang', 'id' => 10, 'khoa' => false]));
+        $controller->doiTrangThai($this->asRoot('/x', ['loai' => 'khach_hang', 'id' => 10, 'khoa' => false, 'ly_do' => 'Đã xác minh lại']));
         $this->assertSame(1, (int) DB::table('users')->where('id', 10)->value('trang_thai'));
 
         $log = DB::table('nhat_ky_tai_khoans')->where('loai_tai_khoan', 'khach_hang')->orderBy('id')->get();
@@ -123,9 +141,9 @@ class AccountManagementTest extends TestCase
     {
         $controller = app(AccountController::class);
 
-        $this->assertSame(422, $controller->doiTrangThai($this->asRoot('/x', ['loai' => 'nhan_vien', 'id' => 1, 'khoa' => true]))->getStatusCode());
+        $this->assertSame(422, $controller->doiTrangThai($this->asRoot('/x', ['loai' => 'nhan_vien', 'id' => 1, 'khoa' => true, 'ly_do' => 'Tự khóa']))->getStatusCode());
 
-        $other = Request::create('/x', 'POST', ['loai' => 'nhan_vien', 'id' => 1, 'khoa' => true]);
+        $other = Request::create('/x', 'POST', ['loai' => 'nhan_vien', 'id' => 1, 'khoa' => true, 'ly_do' => 'Khóa quản trị viên']);
         $other->setUserResolver(fn () => (object) ['id' => 3, 'ho_ten' => 'Điều hành']);
         $response = $controller->doiTrangThai($other);
         $this->assertSame(422, $response->getStatusCode());
@@ -133,20 +151,22 @@ class AccountManagementTest extends TestCase
         $this->assertSame(1, (int) DB::table('admins')->where('id', 1)->value('trang_thai'));
     }
 
-    public function test_staff_roles_follow_the_email_domain_and_protect_the_last_super_admin(): void
+    public function test_staff_roles_work_with_regular_email_addresses(): void
     {
         $controller = app(AccountController::class);
 
-        $this->assertSame(200, $controller->doiVaiTro($this->asRoot('/x', ['id' => 2, 'vai_tro_id' => 9]))->getStatusCode());
+        $this->assertSame(200, $controller->doiVaiTro($this->asRoot('/x', ['id' => 2, 'vai_tro_id' => 9, 'ly_do' => 'Điều chỉnh chức vụ']))->getStatusCode());
         $this->assertSame(9, (int) DB::table('admins')->where('id', 2)->value('vai_tro_id'));
         $this->assertSame('doi_vai_tro', DB::table('nhat_ky_tai_khoans')->value('hanh_dong'));
 
-        $this->assertSame(422, $controller->doiVaiTro($this->asRoot('/x', ['id' => 2, 'vai_tro_id' => 1]))->getStatusCode());
-        $this->assertSame(422, $controller->doiVaiTro($this->asRoot('/x', ['id' => 2, 'vai_tro_id' => 17]))->getStatusCode());
-        $this->assertSame(422, $controller->doiVaiTro($this->asRoot('/x', ['id' => 3, 'vai_tro_id' => 7]))->getStatusCode());
-        $this->assertSame(422, $controller->doiVaiTro($this->asRoot('/x', ['id' => 1, 'vai_tro_id' => 2]))->getStatusCode());
+        $this->assertSame(200, $controller->doiVaiTro($this->asRoot('/x', ['id' => 2, 'vai_tro_id' => 1, 'ly_do' => 'Bổ nhiệm quản trị']))->getStatusCode());
+        $this->assertSame(1, (int) DB::table('admins')->where('id', 2)->value('vai_tro_id'));
+        $this->assertSame(422, $controller->doiVaiTro($this->asRoot('/x', ['id' => 2, 'vai_tro_id' => 17, 'ly_do' => 'Đổi vai trò']))->getStatusCode());
+        $this->assertSame(200, $controller->doiVaiTro($this->asRoot('/x', ['id' => 3, 'vai_tro_id' => 7, 'ly_do' => 'Điều chỉnh vai trò điều hành']))->getStatusCode());
+        $this->assertSame(7, (int) DB::table('admins')->where('id', 3)->value('vai_tro_id'));
+        $this->assertSame(422, $controller->doiVaiTro($this->asRoot('/x', ['id' => 1, 'vai_tro_id' => 2, 'ly_do' => 'Hạ quyền']))->getStatusCode());
 
-        $update = Request::create('/x', 'POST', ['id' => 2, 'ho_ten' => 'Lan', 'email' => 'lan@staff.vn', 'id_chuc_vu' => 1]);
+        $update = Request::create('/x', 'POST', ['id' => 2, 'ho_ten' => 'Lan', 'email' => 'lan@gmail.com', 'id_chuc_vu' => 9]);
         $update->setUserResolver(fn () => (object) ['id' => 1]);
         $this->assertSame(422, app(NhanVienController::class)->updateNhanVien($update)->getStatusCode());
     }
@@ -161,5 +181,15 @@ class AccountManagementTest extends TestCase
         $this->assertSame('Cố vấn dịch vụ', $byKey['nhan_vien#2']['vai_tro']);
         $this->assertSame('Chuyên gia', $byKey['chuyen_gia#20']['vai_tro']);
         $this->assertNotContains('customer', array_column($data['vai_tro_nhan_vien'], 'ma_vai_tro'));
+    }
+
+    public function test_archived_staff_are_hidden_from_account_list(): void
+    {
+        DB::table('admins')->where('id', 2)->update(['deleted_at' => now()]);
+
+        $data = app(AccountController::class)->danhSach()->getData(true)['data'];
+
+        $this->assertCount(4, $data['tai_khoan']);
+        $this->assertNotContains(2, array_column($data['tai_khoan'], 'id'));
     }
 }

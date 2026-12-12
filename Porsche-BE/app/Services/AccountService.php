@@ -2,12 +2,8 @@
 
 namespace App\Services;
 
-use App\Support\AccountRole;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Quản trị tài khoản khách hàng, nhân viên và chuyên gia: khóa/mở khóa và đổi vai trò nhân viên.
- */
 class AccountService
 {
     public const TYPES = ['khach_hang', 'nhan_vien', 'chuyen_gia'];
@@ -18,78 +14,192 @@ class AccountService
         'nhan_vien' => 'App\\Models\\Admin',
         'chuyen_gia' => 'App\\Models\\ChuyenGia',
     ];
-    private const ADMIN_ROLES = ['super_admin', 'executive'];
     private const CUSTOMER_ROLES = ['customer', 'vip_customer'];
+    private const ROOT_ROLES = ['super_admin', 'executive'];
 
-    /** @return string|null thông báo lỗi nếu không thực hiện được */
-    public function setActive(string $type, int $id, bool $active, ?object $actor, ?string $reason = null, ?string $ip = null): ?string
+    public function setActive(string $type, int $id, bool $active, ?object $actor, ?string $reason = null, ?string $ip = null, ?string $userAgent = null): ?string
     {
-        $account = DB::table(self::TABLES[$type])->where('id', $id)->first();
-        if (!$account) {
-            return 'Không tìm thấy tài khoản.';
-        }
-        if ((int) $account->trang_thai === ($active ? 1 : 0)) {
-            return null;
-        }
-
-        if (!$active && $type === 'nhan_vien') {
-            if ($actor && (int) $actor->id === $id) {
-                return 'Bạn không thể tự khóa tài khoản của chính mình.';
+        return DB::transaction(function () use ($type, $id, $active, $actor, $reason, $ip, $userAgent) {
+            $this->lockSuperAdminRole();
+            $account = DB::table(self::TABLES[$type])->where('id', $id)->lockForUpdate()->first();
+            if (!$account) {
+                return 'Không tìm thấy tài khoản.';
             }
-            if ($this->isSuperAdmin($account) && $this->activeSuperAdmins() <= 1) {
-                return 'Không thể khóa quản trị viên cao cấp cuối cùng của hệ thống.';
+            if ($type === 'nhan_vien' && $account->deleted_at) {
+                return 'Tài khoản nhân viên đã được xóa khỏi danh sách quản lý.';
             }
-        }
 
-        DB::transaction(function () use ($type, $id, $active, $actor, $reason, $ip) {
-            DB::table(self::TABLES[$type])->where('id', $id)->update(['trang_thai' => $active ? 1 : 0, 'updated_at' => now()]);
+            $status = $type === 'nhan_vien'
+                ? ($account->account_status ?? ((int) $account->trang_thai === 1 ? 'active' : 'locked'))
+                : ((int) $account->trang_thai === 1 ? 'active' : 'locked');
+            if ($status === 'pending') {
+                return 'Tài khoản chưa kích hoạt; hãy gửi lại liên kết kích hoạt.';
+            }
+            if ($status === ($active ? 'active' : 'locked')) {
+                return null;
+            }
+
+            if (!$active && $type === 'nhan_vien') {
+                if ($actor && (int) $actor->id === $id) {
+                    return 'Bạn không thể tự khóa tài khoản của chính mình.';
+                }
+                if ($this->isSuperAdmin($account) && $this->activeSuperAdmins() <= 1) {
+                    return 'Không thể khóa quản trị viên cao cấp đang hoạt động cuối cùng.';
+                }
+            }
+
+            $updates = ['trang_thai' => $active ? 1 : 0, 'updated_at' => now()];
+            if ($type === 'nhan_vien') {
+                $updates['account_status'] = $active ? 'active' : 'locked';
+            }
+            DB::table(self::TABLES[$type])->where('id', $id)->update($updates);
+
             if (!$active) {
                 $this->revokeTokens($type, $id);
             }
-            $this->log($actor, $type, $id, $active ? 'mo_khoa' : 'khoa', $reason, null, $ip);
-        });
+            $newStatus = $active ? 'active' : 'locked';
+            $this->log(
+                $actor,
+                $type,
+                $id,
+                $active ? 'mo_khoa' : 'khoa',
+                $reason,
+                ['status' => $status],
+                ['status' => $newStatus],
+                $ip,
+                $userAgent
+            );
 
-        return null;
+            return null;
+        });
     }
 
-    /** @return string|null thông báo lỗi nếu không thực hiện được */
-    public function changeStaffRole(int $adminId, int $roleId, ?object $actor, ?string $ip = null): ?string
+    public function changeStaffRole(int $adminId, int $roleId, ?object $actor, string $reason, ?string $ip = null, ?string $userAgent = null): ?string
     {
-        $account = DB::table('admins')->where('id', $adminId)->first();
-        $role = DB::table('vai_tros')->where('id', $roleId)->first();
-        if (!$account || !$role) {
-            return 'Không tìm thấy nhân viên hoặc vai trò.';
-        }
-        if (in_array($role->ma_vai_tro, self::CUSTOMER_ROLES, true)) {
-            return 'Không thể gán vai trò khách hàng cho nhân viên.';
-        }
-        if ($actor && (int) $actor->id === $adminId) {
-            return 'Bạn không thể tự thay đổi vai trò của chính mình.';
-        }
+        return DB::transaction(function () use ($adminId, $roleId, $actor, $reason, $ip, $userAgent) {
+            $this->lockSuperAdminRole();
+            $account = DB::table('admins')->where('id', $adminId)->lockForUpdate()->first();
+            $role = DB::table('vai_tros')->where('id', $roleId)->first();
+            if (!$account || !$role) {
+                return 'Không tìm thấy nhân viên hoặc vai trò.';
+            }
+            if ($account->deleted_at) {
+                return 'Không thể đổi vai trò của tài khoản đã được xóa.';
+            }
+            if (in_array($role->ma_vai_tro, self::CUSTOMER_ROLES, true)) {
+                return 'Không thể gán vai trò khách hàng cho nhân viên.';
+            }
+            if ((int) $account->vai_tro_id === $roleId) {
+                return null;
+            }
+            if ($actor && (int) $actor->id === $adminId) {
+                return 'Bạn không thể tự thay đổi vai trò của chính mình.';
+            }
 
-        // Tên miền email quyết định cổng đăng nhập: @porsche chỉ dành cho quản trị, @staff cho nhân viên.
-        $isAdminDomain = AccountRole::fromEmail($account->email) === AccountRole::ADMIN;
-        $isAdminRole = in_array($role->ma_vai_tro, self::ADMIN_ROLES, true);
-        if ($isAdminDomain !== $isAdminRole) {
-            return $isAdminDomain
-                ? 'Tài khoản @porsche chỉ được gán vai trò quản trị (super_admin, executive).'
-                : 'Tài khoản @staff không thể gán vai trò quản trị.';
-        }
+            $oldRole = DB::table('vai_tros')->where('id', $account->vai_tro_id)->first();
+            $isSuperAdmin = $oldRole?->ma_vai_tro === 'super_admin';
+            $isActive = ($account->account_status ?? 'active') === 'active' && (int) $account->trang_thai === 1;
+            if ($isActive && $isSuperAdmin && $role->ma_vai_tro !== 'super_admin' && $this->activeSuperAdmins() <= 1) {
+                return 'Không thể hạ quyền quản trị viên cao cấp đang hoạt động cuối cùng.';
+            }
 
-        $oldRole = DB::table('vai_tros')->where('id', $account->vai_tro_id)->first();
-        if ($oldRole?->ma_vai_tro === 'super_admin' && $role->ma_vai_tro !== 'super_admin' && $this->activeSuperAdmins() <= 1) {
-            return 'Không thể hạ quyền quản trị viên cao cấp cuối cùng của hệ thống.';
-        }
-        if ((int) $account->vai_tro_id === $roleId) {
-            return null;
-        }
-
-        DB::transaction(function () use ($adminId, $roleId, $oldRole, $role, $actor, $ip) {
             DB::table('admins')->where('id', $adminId)->update(['vai_tro_id' => $roleId, 'updated_at' => now()]);
-            $this->log($actor, 'nhan_vien', $adminId, 'doi_vai_tro', null, ['tu' => $oldRole?->ma_vai_tro, 'den' => $role->ma_vai_tro], $ip);
-        });
+            $this->revokeTokens('nhan_vien', $adminId);
+            $this->log(
+                $actor,
+                'nhan_vien',
+                $adminId,
+                'doi_vai_tro',
+                $reason,
+                ['role_id' => (int) $account->vai_tro_id, 'role_code' => $oldRole?->ma_vai_tro],
+                ['role_id' => (int) $role->id, 'role_code' => $role->ma_vai_tro],
+                $ip,
+                $userAgent
+            );
 
-        return null;
+            return null;
+        });
+    }
+
+    public function archiveStaffAccount(int $adminId, ?object $actor, string $reason, ?string $ip = null, ?string $userAgent = null): ?string
+    {
+        return DB::transaction(function () use ($adminId, $actor, $reason, $ip, $userAgent) {
+            $this->lockSuperAdminRole();
+            $account = DB::table('admins')->where('id', $adminId)->lockForUpdate()->first();
+            if (!$account) {
+                return 'Không tìm thấy nhân viên.';
+            }
+            if ($account->deleted_at) {
+                return 'Tài khoản này đã được xóa khỏi danh sách quản lý.';
+            }
+            if ($actor && (int) $actor->id === $adminId) {
+                return 'Bạn không thể xóa tài khoản của chính mình.';
+            }
+            if ($this->isSuperAdmin($account)
+                && ($account->account_status ?? 'active') === 'active'
+                && (int) $account->trang_thai === 1
+                && $this->activeSuperAdmins() <= 1) {
+                return 'Không thể xóa quản trị viên cao cấp đang hoạt động cuối cùng.';
+            }
+
+            $archivedAt = now();
+            $oldStatus = $account->account_status ?? ((int) $account->trang_thai === 1 ? 'active' : 'locked');
+            DB::table('admins')->where('id', $adminId)->update([
+                'trang_thai' => 0,
+                'account_status' => 'locked',
+                'deleted_at' => $archivedAt,
+                'updated_at' => $archivedAt,
+            ]);
+            $this->revokeTokens('nhan_vien', $adminId);
+            DB::table('employee_access_tokens')->where('admin_id', $adminId)->delete();
+            $this->log(
+                $actor,
+                'nhan_vien',
+                $adminId,
+                'tai_khoan_da_xoa',
+                $reason,
+                ['status' => $oldStatus, 'deleted_at' => null],
+                ['status' => 'archived', 'deleted_at' => $archivedAt->toISOString()],
+                $ip,
+                $userAgent
+            );
+
+            return null;
+        });
+    }
+
+    public function revokeAllSessions(string $type, int $id, ?object $actor, ?string $ip = null, ?string $userAgent = null): ?string
+    {
+        return DB::transaction(function () use ($type, $id, $actor, $ip, $userAgent) {
+            $account = DB::table(self::TABLES[$type])->where('id', $id)->lockForUpdate()->first();
+            if (!$account) {
+                return 'Không tìm thấy tài khoản.';
+            }
+
+            $sessionCount = DB::table('personal_access_tokens')
+                ->where('tokenable_type', self::TOKEN_TYPES[$type])
+                ->where('tokenable_id', $id)
+                ->count();
+            $this->revokeTokens($type, $id);
+            $this->log(
+                $actor,
+                $type,
+                $id,
+                'dang_xuat_tat_ca_phien',
+                null,
+                ['active_sessions' => $sessionCount],
+                ['active_sessions' => 0],
+                $ip,
+                $userAgent
+            );
+
+            return null;
+        });
+    }
+
+    private function lockSuperAdminRole(): void
+    {
+        DB::table('vai_tros')->where('ma_vai_tro', 'super_admin')->lockForUpdate()->first();
     }
 
     private function isSuperAdmin(object $admin): bool
@@ -103,6 +213,9 @@ class AccountService
             ->join('vai_tros', 'vai_tros.id', '=', 'admins.vai_tro_id')
             ->where('vai_tros.ma_vai_tro', 'super_admin')
             ->where('admins.trang_thai', 1)
+            ->where('admins.account_status', 'active')
+            ->whereNull('admins.deleted_at')
+            ->lockForUpdate()
             ->count();
     }
 
@@ -114,7 +227,17 @@ class AccountService
             ->delete();
     }
 
-    private function log(?object $actor, string $type, int $id, string $action, ?string $reason, ?array $data, ?string $ip): void
+    private function log(
+        ?object $actor,
+        string $type,
+        int $id,
+        string $action,
+        ?string $reason,
+        ?array $oldValue,
+        ?array $newValue,
+        ?string $ip,
+        ?string $userAgent
+    ): void
     {
         DB::table('nhat_ky_tai_khoans')->insert([
             'admin_id' => $actor?->id,
@@ -122,10 +245,21 @@ class AccountService
             'id_tai_khoan' => $id,
             'hanh_dong' => $action,
             'ly_do' => $reason,
-            'du_lieu' => $data ? json_encode($data, JSON_UNESCAPED_UNICODE) : null,
+            'du_lieu' => $newValue ? json_encode($newValue, JSON_UNESCAPED_UNICODE) : null,
             'ip' => $ip,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+        app(AuditLogService::class)->record(
+            $actor?->id,
+            $action,
+            $type,
+            $id,
+            $oldValue,
+            $newValue,
+            $reason,
+            $ip,
+            $userAgent
+        );
     }
 }

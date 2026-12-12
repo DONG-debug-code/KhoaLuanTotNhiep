@@ -89,6 +89,7 @@ export function AuthField({
   autoComplete,
   required = true,
   inputMode,
+  minLength,
 }) {
   const [showPassword, setShowPassword] = useState(false);
   const passwordField = type === "password";
@@ -107,6 +108,7 @@ export function AuthField({
           placeholder={placeholder}
           autoComplete={autoComplete}
           inputMode={inputMode}
+          minLength={minLength}
           className="h-full min-w-0 flex-1 border-0 bg-transparent text-sm text-[#202329] outline-none placeholder:text-[#9699A0]"
         />
         {passwordField ? (

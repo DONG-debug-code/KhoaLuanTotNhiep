@@ -48,9 +48,13 @@ apiClient.interceptors.response.use(
   }
 );
 
-/** Đăng nhập: BE tự xác định vai trò theo tên miền email. Trả {status, message, access_token, vai_tro, user?} */
-export async function dangNhapTheoEmail(email, password) {
-  const { data } = await axios.post(`${BASE_URL}/dang-nhap`, { email, password });
+/** Đăng nhập: BE xác định loại tài khoản theo email đã lưu. Trả {status, message, access_token, vai_tro, user?} */
+export async function dangNhapTheoEmail(email, password, totpCode) {
+  const { data } = await axios.post(`${BASE_URL}/dang-nhap`, {
+    email,
+    password,
+    ...(totpCode ? { totp_code: totpCode } : {}),
+  });
   return data;
 }
 

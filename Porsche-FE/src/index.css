@@ -145,3 +145,12 @@ code {
 .ws-compact .text-2xl { font-size: 25px; line-height: 1.25; }
 .ws-compact .text-3xl { font-size: 30px; line-height: 1.2; }
 .ws-compact .text-4xl { font-size: 38px; line-height: 1.1; }
+
+/* Keep customer workspace fixed-size text aligned with the expert workspace scale. */
+.ws-customer .text-\[10px\],
+.ws-customer .text-\[11px\],
+.ws-customer .text-\[12px\] { font-size: 13.5px; line-height: 1.4; }
+.ws-customer .text-\[13px\],
+.ws-customer .text-\[14px\] { font-size: 15.3px; line-height: 1.4; }
+.ws-customer .text-\[15px\],
+.ws-customer .text-\[16px\] { font-size: 16.5px; line-height: 1.4; }

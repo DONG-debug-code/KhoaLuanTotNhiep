@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Admin;
+use App\Services\SalesVisibility;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -10,14 +12,15 @@ use Exception;
 
 class HoSoXeController extends Controller
 {
-    public function getDataHoSoXe(): JsonResponse
+    public function getDataHoSoXe(Request $request): JsonResponse
     {
         try {
-            $data = DB::table('ho_so_xes')
+            $query = DB::table('ho_so_xes')
                 ->join('khach_hangs', 'ho_so_xes.id_khach_hang', '=', 'khach_hangs.id')
                 ->select('ho_so_xes.*', 'khach_hangs.ho_ten as chu_xe')
-                ->orderBy('ho_so_xes.id', 'desc')
-                ->get();
+                ->orderBy('ho_so_xes.id', 'desc');
+            $this->scopeSalesRecords($query, $request);
+            $data = $query->get();
             return response()->json(['status' => true, 'data' => $data], 200);
         } catch (Exception $e) {
             Log::error('Lỗi getDataHoSoXe: ' . $e->getMessage());
@@ -29,18 +32,41 @@ class HoSoXeController extends Controller
     {
         try {
             $key = $request->input('value');
-            $data = DB::table('ho_so_xes')
+            $query = DB::table('ho_so_xes')
                 ->join('khach_hangs', 'ho_so_xes.id_khach_hang', '=', 'khach_hangs.id')
                 ->select('ho_so_xes.*', 'khach_hangs.ho_ten as chu_xe')
-                ->where('ho_so_xes.bien_so', 'LIKE', "%{$key}%")
-                ->orWhere('ho_so_xes.so_khung', 'LIKE', "%{$key}%")
-                ->orWhere('khach_hangs.ho_ten', 'LIKE', "%{$key}%")
-                ->get();
+                ->where(function ($search) use ($key) {
+                    $search->where('ho_so_xes.bien_so', 'LIKE', "%{$key}%")
+                        ->orWhere('ho_so_xes.so_khung', 'LIKE', "%{$key}%")
+                        ->orWhere('khach_hangs.ho_ten', 'LIKE', "%{$key}%");
+                });
+            $this->scopeSalesRecords($query, $request);
+            $data = $query->limit(100)->get();
             return response()->json(['status' => true, 'data' => $data], 200);
         } catch (Exception $e) {
             Log::error('Lỗi timKiemHoSoXe: ' . $e->getMessage());
             return response()->json(['status' => false, 'message' => 'Lỗi truy vấn dữ liệu hồ sơ.'], 500);
         }
+    }
+
+    private function scopeSalesRecords($query, Request $request): void
+    {
+        $staff = $request->user();
+        if (!$staff instanceof Admin) {
+            return;
+        }
+
+        $visibleCustomerIds = app(SalesVisibility::class)->visibleCustomerIds($staff);
+        if ($visibleCustomerIds === null) {
+            return;
+        }
+
+        $legacyCustomerIds = DB::table('khach_hangs as legacy')
+            ->join('users as customer', 'customer.email', '=', 'legacy.email')
+            ->whereIn('customer.id', $visibleCustomerIds)
+            ->select('legacy.id');
+
+        $query->whereIn('ho_so_xes.id_khach_hang', $legacyCustomerIds);
     }
 
     public function createHoSoXe(Request $request): JsonResponse

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Services\VoucherService;
+use App\Services\SalesVisibility;
+use App\Models\Admin;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -12,6 +14,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
 use Exception;
 
 class KhachHangController extends Controller
@@ -23,14 +26,20 @@ class KhachHangController extends Controller
     // I. API HỆ THỐNG QUẢN TRỊ (ADMIN) & CHUYÊN GIA ĐIỀU HÀNH KHÁCH HÀNG
     // =========================================================================
 
-    public function getDataKhachHang(): JsonResponse
+    public function getDataKhachHang(Request $request): JsonResponse
     {
         try {
-            // Đã đổi khach_hangs -> users (chỉ lấy người dùng có vai_tro_id = 3 là khách hàng)
             $data = DB::table('users')
-                ->where('vai_tro_id', 3)
-                ->select('id', 'ho_ten', 'email', 'so_dien_thoai', 'dia_chi', 'trang_thai', 'created_at')
-                ->orderBy('id', 'desc')
+                ->join('vai_tros', 'vai_tros.id', '=', 'users.vai_tro_id')
+                ->whereIn('vai_tros.ma_vai_tro', ['customer', 'vip_customer'])
+                ->select('users.id', 'ho_ten', 'email', 'so_dien_thoai', 'dia_chi', 'trang_thai', 'users.created_at')
+                ->orderBy('users.id', 'desc')
+                ->when($request->user() instanceof Admin, function ($query) use ($request) {
+                    $visibleIds = app(SalesVisibility::class)->visibleCustomerIds($request->user());
+                    if ($visibleIds !== null) {
+                        $query->whereIn('users.id', $visibleIds);
+                    }
+                })
                 ->get();
 
             return response()->json(['status' => true, 'data' => $data], 200);
@@ -40,11 +49,56 @@ class KhachHangController extends Controller
         }
     }
 
+    public function assignLead(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'khach_hang_id' => 'required|integer|exists:users,id',
+            'admin_id' => 'nullable|integer|exists:admins,id',
+        ]);
+        $manager = $request->user();
+        if (!$manager instanceof Admin || !$manager->hasRole('sales_manager')) {
+            return response()->json(['status' => false, 'message' => 'Chỉ Trưởng phòng kinh doanh được phân lead.'], 403);
+        }
+        $customer = DB::table('users')
+            ->join('vai_tros', 'vai_tros.id', '=', 'users.vai_tro_id')
+            ->where('users.id', $data['khach_hang_id'])
+            ->whereIn('vai_tros.ma_vai_tro', ['customer', 'vip_customer'])
+            ->exists();
+        if (!$customer) {
+            return response()->json(['status' => false, 'message' => 'Không tìm thấy khách hàng hợp lệ.'], 404);
+        }
+
+        $eligibleIds = app(SalesVisibility::class)->assignableStaff($manager)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $targetId = $data['admin_id'] ?? null;
+        if ($targetId !== null && !in_array((int) $targetId, $eligibleIds, true)) {
+            return response()->json(['status' => false, 'message' => 'Chỉ được phân lead cho bản thân hoặc nhân viên báo cáo trực tiếp.'], 422);
+        }
+
+        DB::table('users')->where('id', $data['khach_hang_id'])->update([
+            'assigned_to_admin_id' => $targetId,
+            'updated_at' => now(),
+        ]);
+
+        return response()->json(['status' => true, 'message' => 'Đã cập nhật người phụ trách khách hàng.']);
+    }
+
     public function storeKhachHang(Request $request): JsonResponse
     {
         $request->validate([
             'ho_ten'        => 'required|string|max:255',
-            'email'         => 'required|email|unique:users,email',
+            'email'         => [
+                'required',
+                'email',
+                'unique:users,email',
+                function ($attribute, $value, $fail) {
+                    foreach (['admins', 'chuyen_gias'] as $table) {
+                        if (DB::table($table)->where('email', $value)->exists()) {
+                            $fail('Email đã được sử dụng.');
+                            return;
+                        }
+                    }
+                },
+            ],
             'so_dien_thoai' => 'required|string|regex:/^([0-9\s\-\+\(\)]*)$/|min:10|max:20',
             'password'      => 'required|string|min:6',
             'dia_chi'       => 'nullable|string|max:500'
@@ -75,7 +129,19 @@ class KhachHangController extends Controller
         $request->validate([
             'id'            => 'required|integer|exists:users,id',
             'ho_ten'        => 'required|string|max:255',
-            'email'         => 'required|email|unique:users,email,' . $request->id,
+            'email'         => [
+                'required',
+                'email',
+                Rule::unique('users', 'email')->ignore($request->id),
+                function ($attribute, $value, $fail) {
+                    foreach (['admins', 'chuyen_gias'] as $table) {
+                        if (DB::table($table)->where('email', $value)->exists()) {
+                            $fail('Email đã được sử dụng.');
+                            return;
+                        }
+                    }
+                },
+            ],
             'so_dien_thoai' => 'required|string|min:10|max:20',
             'dia_chi'       => 'nullable|string|max:500',
             'password'      => 'nullable|string|min:6'
@@ -127,21 +193,24 @@ class KhachHangController extends Controller
 
     public function changeStatusKhachHang(Request $request): JsonResponse
     {
-        $request->validate(['id' => 'required|integer|exists:users,id']);
+        $request->validate([
+            'id' => 'required|integer|exists:users,id',
+            'ly_do' => 'required|string|min:3|max:500',
+        ]);
         try {
             $user = DB::table('users')->where('id', $request->id)->first();
             $newStatus = ($user->trang_thai == 1) ? 0 : 1;
-
-            DB::table('users')->where('id', $request->id)->update([
-                'trang_thai' => $newStatus,
-                'updated_at' => now()
-            ]);
-
-            if ($newStatus === 0) {
-                DB::table('personal_access_tokens')
-                    ->where('tokenable_id', $request->id)
-                    ->where('tokenable_type', 'App\Models\User')
-                    ->delete();
+            $error = app(\App\Services\AccountService::class)->setActive(
+                'khach_hang',
+                (int) $request->id,
+                $newStatus === 1,
+                $request->user(),
+                $request->ly_do,
+                $request->ip(),
+                $request->userAgent()
+            );
+            if ($error) {
+                return response()->json(['status' => false, 'message' => $error], 422);
             }
 
             return response()->json([
@@ -158,16 +227,24 @@ class KhachHangController extends Controller
     public function searchKhachHang(Request $request): JsonResponse
     {
         try {
-            $key = $request->input('value');
+            $key = (string) $request->input('value', '');
             $data = DB::table('users')
-                ->where('vai_tro_id', 3)
+                ->join('vai_tros', 'vai_tros.id', '=', 'users.vai_tro_id')
                 ->where(function ($query) use ($key) {
                     $query->where('ho_ten', 'LIKE', "%{$key}%")
                         ->orWhere('email', 'LIKE', "%{$key}%")
                         ->orWhere('so_dien_thoai', 'LIKE', "%{$key}%");
                 })
-                ->orderBy('id', 'desc')
-                ->get();
+                ->whereIn('vai_tros.ma_vai_tro', ['customer', 'vip_customer'])
+                ->when($request->user() instanceof Admin, function ($query) use ($request) {
+                    $visibleIds = app(SalesVisibility::class)->visibleCustomerIds($request->user());
+                    if ($visibleIds !== null) {
+                        $query->whereIn('users.id', $visibleIds);
+                    }
+                })
+                ->orderBy('users.id', 'desc')
+                ->limit(100)
+                ->get(['users.id', 'users.ho_ten', 'users.email', 'users.so_dien_thoai', 'users.dia_chi', 'users.trang_thai']);
 
             return response()->json(['status' => true, 'data' => $data], 200);
         } catch (Exception $e) {
@@ -175,9 +252,16 @@ class KhachHangController extends Controller
         }
     }
 
-    public function lichSuDoXeById($id): JsonResponse
+    public function lichSuDoXeById(Request $request, int $id): JsonResponse
     {
         try {
+            if ($request->user() instanceof Admin) {
+                $visibleIds = app(SalesVisibility::class)->visibleCustomerIds($request->user());
+                if ($visibleIds !== null && !in_array($id, $visibleIds, true)) {
+                    return response()->json(['status' => false, 'message' => 'Không tìm thấy khách hàng.'], 404);
+                }
+            }
+
             $data = DB::table('ho_so_xes')
                 ->join('phieu_dat_lichs', 'ho_so_xes.id_phieu_dat_lich', '=', 'phieu_dat_lichs.id')
                 ->join('chuyen_gias', 'phieu_dat_lichs.id_chuyen_gia', '=', 'chuyen_gias.id')
@@ -208,10 +292,32 @@ class KhachHangController extends Controller
             $user = DB::table('users')->where('email', $request->email)->first();
 
             if (!$user || !Hash::check($request->password, $user->password)) {
+                app(\App\Services\AuditLogService::class)->record(
+                    null,
+                    'login_failed',
+                    'khach_hang',
+                    $user?->id,
+                    null,
+                    ['email' => $request->email, 'result' => 'invalid_credentials'],
+                    null,
+                    $request->ip(),
+                    $request->userAgent()
+                );
                 return response()->json(['status' => false, 'message' => 'Thông tin đăng nhập không chính xác.'], 401);
             }
 
             if ($user->trang_thai != 1) {
+                app(\App\Services\AuditLogService::class)->record(
+                    null,
+                    'login_failed',
+                    'khach_hang',
+                    (int) $user->id,
+                    null,
+                    ['email' => $request->email, 'result' => 'locked_account'],
+                    null,
+                    $request->ip(),
+                    $request->userAgent()
+                );
                 return response()->json(['status' => false, 'message' => 'Tài khoản của bạn đã bị khóa hoặc chưa được kích hoạt.'], 403);
             }
 
@@ -225,6 +331,17 @@ class KhachHangController extends Controller
                 'created_at'     => now(),
                 'updated_at'     => now()
             ]);
+            app(\App\Services\AuditLogService::class)->record(
+                (int) $user->id,
+                'login_succeeded',
+                'khach_hang',
+                (int) $user->id,
+                null,
+                ['email' => $user->email],
+                null,
+                $request->ip(),
+                $request->userAgent()
+            );
 
             return response()->json([
                 'status'       => true,
@@ -250,6 +367,13 @@ class KhachHangController extends Controller
             'email'         => ['required', 'email', 'unique:users,email', function ($attribute, $value, $fail) {
                 if (\App\Support\AccountRole::isReservedForInternal($value)) {
                     $fail('Email này thuộc tên miền nội bộ, vui lòng dùng email cá nhân (ví dụ @gmail.com).');
+                    return;
+                }
+                foreach (['admins', 'chuyen_gias'] as $table) {
+                    if (DB::table($table)->where('email', $value)->exists()) {
+                        $fail('Email đã được sử dụng.');
+                        return;
+                    }
                 }
             }],
             'so_dien_thoai' => 'required|string|min:10|max:15',
@@ -476,11 +600,36 @@ class KhachHangController extends Controller
 
             $garage = collect();
             if (Schema::hasTable('xe_khach_hangs')) {
+                $tuningByPlate = collect();
+                if (Schema::hasTable('thong_so_tuning_xes')) {
+                    $tuningByPlate = DB::table('thong_so_tuning_xes')
+                        ->where('khach_key', 'u' . $khachHangId)
+                        ->orderByDesc('updated_at')
+                        ->orderByDesc('id')
+                        ->get()
+                        ->groupBy(fn ($item) => mb_strtoupper(trim((string) $item->bien_so_xe)));
+                }
+
                 $garage = DB::table('xe_khach_hangs')
                     ->where('user_id', $khachHangId)
                     ->orderByDesc('id')
                     ->get()
-                    ->map(fn ($xe) => \App\Http\Controllers\XeKhachHangController::present($xe));
+                    ->map(function ($xe) use ($tuningByPlate) {
+                        $plate = mb_strtoupper(trim((string) $xe->bien_so_xe));
+                        $tuning = $tuningByPlate->get($plate, collect())
+                            ->unique('hang_muc')
+                            ->map(fn ($item) => [
+                                'hang_muc' => $item->hang_muc,
+                                'truoc' => $item->gia_tri_truoc,
+                                'hien_tai' => $item->gia_tri_hien_tai,
+                                'updated_at' => $item->updated_at,
+                            ])
+                            ->values();
+
+                        return \App\Http\Controllers\XeKhachHangController::present($xe) + [
+                            'thong_so_tuning' => $tuning,
+                        ];
+                    });
             }
 
             $vouchers = $this->getAssignedVouchers($khachHangId);
@@ -558,8 +707,16 @@ class KhachHangController extends Controller
 
         $request->validate([
             'ho_ten'        => 'required|string|max:255',
-            'so_dien_thoai' => 'required|string|min:10|max:15',
+            'so_dien_thoai' => [
+                'required',
+                'string',
+                'regex:/^[0-9\s\-\+\(\)]{10,15}$/',
+                Rule::unique('users', 'so_dien_thoai')->ignore($khachHangId),
+            ],
             'dia_chi'       => 'nullable|string|max:500'
+        ], [
+            'so_dien_thoai.regex' => 'Số điện thoại không đúng định dạng.',
+            'so_dien_thoai.unique' => 'Số điện thoại đã được tài khoản khác sử dụng.',
         ]);
 
         try {
@@ -615,7 +772,9 @@ class KhachHangController extends Controller
     {
         $request->validate([
             'old_password' => 'required|string',
-            'password'     => 'required|string|min:6|confirmed'
+            'password'     => 'required|string|min:6|confirmed|different:old_password'
+        ], [
+            'password.different' => 'Mật khẩu mới phải khác mật khẩu hiện tại.',
         ]);
 
         try {

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Admin;
+use App\Services\SalesVisibility;
 use App\Services\VehicleHistoryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -116,11 +118,19 @@ class XeKhachHangController extends Controller
     }
 
     /** Nhân viên: danh sách xe của mọi khách kèm số bản ghi lịch sử. */
-    public function adminDanhSach(): JsonResponse
+    public function adminDanhSach(Request $request): JsonResponse
     {
-        $rows = DB::table('xe_khach_hangs as x')
+        $query = DB::table('xe_khach_hangs as x')
             ->join('users as u', 'u.id', '=', 'x.user_id')
-            ->leftJoin('lich_su_xe_khach_hangs as h', 'h.xe_khach_hang_id', '=', 'x.id')
+            ->leftJoin('lich_su_xe_khach_hangs as h', 'h.xe_khach_hang_id', '=', 'x.id');
+        $staff = $request->user();
+        if ($staff instanceof Admin) {
+            $visibleCustomerIds = app(SalesVisibility::class)->visibleCustomerIds($staff);
+            if ($visibleCustomerIds !== null) {
+                $query->whereIn('x.user_id', $visibleCustomerIds);
+            }
+        }
+        $rows = $query
             ->groupBy('x.id', 'x.ten_xe', 'x.bien_so_xe', 'x.dong_xe', 'x.nam_san_xuat', 'x.mau_sac', 'x.so_km', 'x.user_id', 'u.ho_ten', 'u.so_dien_thoai')
             ->orderByDesc(DB::raw('MAX(h.id)'))
             ->orderByDesc('x.id')
@@ -133,10 +143,10 @@ class XeKhachHangController extends Controller
         return response()->json(['status' => true, 'data' => $rows]);
     }
 
-    public function adminLichSu(int $id): JsonResponse
+    public function adminLichSu(Request $request, int $id): JsonResponse
     {
         $xe = DB::table('xe_khach_hangs')->where('id', $id)->first();
-        if (!$xe) {
+        if (!$xe || !$this->staffCanSeeVehicle($request, $xe)) {
             return response()->json(['status' => false, 'message' => 'Không tìm thấy xe.'], 404);
         }
 
@@ -160,6 +170,9 @@ class XeKhachHangController extends Controller
 
         $xe = DB::table('xe_khach_hangs')->where('id', $data['xe_khach_hang_id'])->first();
         $staff = $request->user();
+        if (!$xe || !$this->staffCanSeeVehicle($request, $xe)) {
+            return response()->json(['status' => false, 'message' => 'Không tìm thấy xe.'], 404);
+        }
         $id = $this->history->record([
             'xe_khach_hang_id' => $xe->id,
             'user_id' => $xe->user_id,
@@ -188,6 +201,18 @@ class XeKhachHangController extends Controller
 
                 return $row;
             });
+    }
+
+    private function staffCanSeeVehicle(Request $request, object $vehicle): bool
+    {
+        $staff = $request->user();
+        if (!$staff instanceof Admin) {
+            return false;
+        }
+
+        $visibleCustomerIds = app(SalesVisibility::class)->visibleCustomerIds($staff);
+
+        return $visibleCustomerIds === null || in_array((int) $vehicle->user_id, $visibleCustomerIds, true);
     }
 
     /**

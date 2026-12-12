@@ -6,6 +6,9 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Http\Request;
+use App\Models\Admin;
+use App\Services\SalesVisibility;
 
 class AdminWorkspaceController extends Controller
 {
@@ -26,14 +29,21 @@ class AdminWorkspaceController extends Controller
         return $row->loai_lich === 'do-xe' ? 'Lắp đặt / độ xe' : 'Tư vấn kỹ thuật';
     }
 
-    private function appointmentRows(): Collection
+    private function appointmentRows(?Admin $admin = null): Collection
     {
-        return DB::table('phieu_dat_lichs as l')
+        $query = DB::table('phieu_dat_lichs as l')
             ->leftJoin('chuyen_gias as c', 'c.id', '=', 'l.id_chuyen_gia')
             ->leftJoin('khu_vuc_workshops as k', 'k.id', '=', 'l.id_khu_vuc_workshop')
             ->orderByDesc('l.ngay_dat')->orderByDesc('l.gio_dat')
-            ->select('l.*', 'c.ho_ten as ten_chuyen_gia', 'k.ten_khu_vuc')
-            ->get()
+            ->select('l.*', 'c.ho_ten as ten_chuyen_gia', 'k.ten_khu_vuc');
+        if ($admin) {
+            $visibleCustomerIds = app(SalesVisibility::class)->visibleCustomerIds($admin);
+            if ($visibleCustomerIds !== null) {
+                $query->whereIn('l.id_khach_hang', $visibleCustomerIds);
+            }
+        }
+
+        return $query->get()
             ->map(function ($row) {
                 $row->dich_vu = $this->serviceTitle($row);
                 $row->ngay_tao = $this->vn($row->created_at)?->format('Y-m-d');
@@ -139,19 +149,27 @@ class AdminWorkspaceController extends Controller
         ]]);
     }
 
-    public function lichHen(): JsonResponse
+    public function lichHen(Request $request): JsonResponse
     {
-        return response()->json(['status' => true, 'data' => $this->appointmentRows()->values()]);
+        $admin = $request->user() instanceof Admin ? $request->user() : null;
+
+        return response()->json(['status' => true, 'data' => $this->appointmentRows($admin)->values()]);
     }
 
-    public function donHang(): JsonResponse
+    public function donHang(Request $request): JsonResponse
     {
-        $rows = DB::table('don_hangs as o')
+        $query = DB::table('don_hangs as o')
             ->leftJoin('users as u', 'u.id', '=', 'o.users_id')
             ->leftJoin('admins as a', 'a.id', '=', 'o.xac_nhan_boi')
             ->orderByDesc('o.id')
-            ->select('o.*', 'u.ho_ten as ten_khach_hang', 'a.ho_ten as nhan_vien_xac_nhan')
-            ->get()
+            ->select('o.*', 'u.ho_ten as ten_khach_hang', 'a.ho_ten as nhan_vien_xac_nhan');
+        if ($request->user() instanceof Admin) {
+            $visibleCustomerIds = app(SalesVisibility::class)->visibleCustomerIds($request->user());
+            if ($visibleCustomerIds !== null) {
+                $query->whereIn('o.users_id', $visibleCustomerIds);
+            }
+        }
+        $rows = $query->get()
             ->map(function ($o) {
                 $o->ma_don_hang = 'DH-' . str_pad((string) $o->id, 6, '0', STR_PAD_LEFT);
                 $o->so_dong = DB::table('chi_tiet_don_hangs')->where('don_hang_id', $o->id)->count();
@@ -173,22 +191,46 @@ class AdminWorkspaceController extends Controller
         return response()->json(['status' => true, 'data' => $rows]);
     }
 
-    public function khachHang(): JsonResponse
+    public function khachHang(Request $request): JsonResponse
     {
-        $rows = DB::table('users')->orderByDesc('id')->get()->map(function ($u) {
+        $query = DB::table('users')
+            ->join('vai_tros', 'vai_tros.id', '=', 'users.vai_tro_id')
+            ->whereIn('vai_tros.ma_vai_tro', ['customer', 'vip_customer'])
+            ->select('users.*')
+            ->orderByDesc('users.id');
+        $assignableStaff = collect();
+        if ($request->user() instanceof Admin) {
+            $visibility = app(SalesVisibility::class);
+            $visibleCustomerIds = $visibility->visibleCustomerIds($request->user());
+            if ($visibleCustomerIds !== null) {
+                $query->whereIn('users.id', $visibleCustomerIds);
+            }
+            if ($request->user()->hasRole('sales_manager')) {
+                $assignableStaff = $visibility->assignableStaff($request->user());
+            }
+        }
+        $rows = $query->get()->map(function ($u) {
             $orders = DB::table('don_hangs')->where('users_id', $u->id)->get();
             $spent = $orders->filter(fn ($o) => $o->trang_thai_thanh_toan === 'da_thanh_toan'
                 && in_array($o->trang_thai, self::OPEN_ORDER_STATES, true))->sum('thanh_tien');
+            $assignee = $u->assigned_to_admin_id
+                ? DB::table('admins')->where('id', $u->assigned_to_admin_id)->value('ho_ten')
+                : null;
 
             return [
                 'id' => $u->id, 'ho_ten' => $u->ho_ten, 'email' => $u->email, 'so_dien_thoai' => $u->so_dien_thoai,
                 'dia_chi' => $u->dia_chi, 'trang_thai' => (int) $u->trang_thai, 'ngay_dang_ky' => $this->vn($u->created_at)?->format('d/m/Y'),
                 'so_don_hang' => $orders->count(), 'tong_chi_tieu' => (float) $spent,
                 'so_lich_hen' => DB::table('phieu_dat_lichs')->where('id_khach_hang', $u->id)->count(),
+                'assigned_to_admin_id' => $u->assigned_to_admin_id,
+                'assigned_to_name' => $assignee,
             ];
         });
 
-        return response()->json(['status' => true, 'data' => $rows]);
+        return response()->json(['status' => true, 'data' => [
+            'khach_hang' => $rows,
+            'assignable_staff' => $assignableStaff,
+        ]]);
     }
 
     public function chuyenGia(): JsonResponse
@@ -231,19 +273,50 @@ class AdminWorkspaceController extends Controller
         return response()->json(['status' => true, 'data' => $rows]);
     }
 
-    public function nhanVien(): JsonResponse
+    public function nhanVien(Request $request): JsonResponse
     {
-        $rows = DB::table('admins as a')->leftJoin('vai_tros as v', 'v.id', '=', 'a.vai_tro_id')
+        $filters = $request->validate([
+            'from' => 'nullable|date_format:Y-m-d',
+            'to' => 'nullable|date_format:Y-m-d|after_or_equal:from',
+        ]);
+        $rows = DB::table('admins as a')
+            ->leftJoin('vai_tros as v', 'v.id', '=', 'a.vai_tro_id')
+            ->leftJoin('admins as managers', 'managers.id', '=', 'a.manager_id')
+            ->whereNull('a.deleted_at')
             ->orderBy('a.id')
-            ->select('a.id', 'a.ho_ten', 'a.email', 'a.so_dien_thoai', 'a.trang_thai', 'v.ten as vai_tro', 'v.ma_vai_tro')
+            ->select('a.id', 'a.ho_ten', 'a.email', 'a.so_dien_thoai', 'a.manager_id', 'a.start_date', 'managers.ho_ten as ten_quan_ly', 'v.ten as ten_chuc_vu', 'v.ma_vai_tro')
             ->get()
-            ->map(function ($a) {
-                $a->so_don_xac_nhan = DB::table('don_hangs')->where('xac_nhan_boi', $a->id)->count();
+            ->map(function ($a) use ($filters) {
+                $orders = DB::table('don_hangs')->where('xac_nhan_boi', $a->id);
+                if (!empty($filters['from'])) {
+                    $orders->whereDate('created_at', '>=', $filters['from']);
+                }
+                if (!empty($filters['to'])) {
+                    $orders->whereDate('created_at', '<=', $filters['to']);
+                }
+                $a->so_don_xac_nhan = $orders->count();
 
                 return $a;
             });
 
-        return response()->json(['status' => true, 'data' => $rows]);
+        $roles = DB::table('vai_tros')
+            ->whereNotIn('ma_vai_tro', ['customer', 'vip_customer'])
+            ->orderBy('ten')
+            ->get(['id', 'ten', 'ma_vai_tro']);
+        $managers = DB::table('admins as a')
+            ->join('vai_tros as v', 'v.id', '=', 'a.vai_tro_id')
+            ->where('a.trang_thai', 1)
+            ->where('a.account_status', 'active')
+            ->whereNull('a.deleted_at')
+            ->whereIn('v.ma_vai_tro', ['super_admin', 'executive', 'branch_manager', 'sales_manager', 'service_manager'])
+            ->orderBy('a.ho_ten')
+            ->get(['a.id', 'a.ho_ten', 'v.ten as ten_chuc_vu']);
+
+        return response()->json(['status' => true, 'data' => [
+            'nhan_vien' => $rows,
+            'vai_tro_nhan_vien' => $roles,
+            'quan_ly_truc_tiep' => $managers,
+        ]]);
     }
 
     public function khuVuc(): JsonResponse

@@ -6,6 +6,7 @@ import {
   UserRound, UserRoundPen, Wrench,
 } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
+import { getApiErrorMessage } from "../../api/Authapi";
 import CustomerWorkspaceLayout from "../../components/workspaces/CustomerWorkspaceLayout";
 import OrderDetailModal from "../../components/workspaces/OrderDetailModal";
 import VehicleFormModal from "../../components/workspaces/VehicleFormModal";
@@ -168,13 +169,13 @@ function MetricCard({ label, value, icon: Icon, hint }) {
   return (
     <article className="rounded-2xl border border-[#e9e9e6] bg-white p-4">
       <div className="flex items-center justify-between gap-3">
-        <span className="text-[13px] text-[#777a80]">{label}</span>
+        <span className="text-sm text-[#777a80]">{label}</span>
         <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#f3f3f1] text-[#565b61]">
           <Icon className="h-[18px] w-[18px]" />
         </span>
       </div>
       <p className="mt-3 text-xl font-extrabold tracking-tight text-[#111317]">{value}</p>
-      {hint ? <p className="mt-1 text-[11px] text-[#85888d]">{hint}</p> : null}
+      {hint ? <p className="mt-1 text-xs text-[#85888d]">{hint}</p> : null}
     </article>
   );
 }
@@ -307,7 +308,7 @@ function CustomerPortalPage() {
       capNhatNguoiDung(thongTinCapNhat);
       setNotice("Đã cập nhật hồ sơ cá nhân.");
     } catch (requestError) {
-      setError(requestError.response?.data?.message || requestError.message || "Không thể cập nhật hồ sơ.");
+      setError(getApiErrorMessage(requestError, "Không thể cập nhật hồ sơ."));
     } finally {
       setSaving(false);
     }
@@ -347,7 +348,7 @@ function CustomerPortalPage() {
       setPassword({ old_password: "", password: "", password_confirmation: "" });
       setNotice("Đã đổi mật khẩu.");
     } catch (requestError) {
-      setError(requestError.response?.data?.message || requestError.message || "Không thể đổi mật khẩu.");
+      setError(getApiErrorMessage(requestError, "Không thể đổi mật khẩu."));
     } finally {
       setSaving(false);
     }
@@ -368,7 +369,7 @@ function CustomerPortalPage() {
       setNotice("Đã gửi yêu cầu đặt lịch. Bạn có thể theo dõi trạng thái ở mục Lịch hẹn của tôi.");
       setActiveKey("appointments");
     } catch (requestError) {
-      setError(requestError.response?.data?.message || requestError.message || "Không thể tạo lịch hẹn.");
+      setError(getApiErrorMessage(requestError, "Không thể tạo lịch hẹn."));
       setBookingStep(3);
     } finally {
       setSaving(false);
@@ -451,15 +452,15 @@ function CustomerPortalPage() {
         {avatarUrl ? <img src={avatarUrl} alt="" className="h-full w-full object-cover" /> : profile?.ho_ten?.[0] || "P"}
       </div>
       <h2 className="!mb-0 mt-3 text-[15px] font-bold">{profile?.ho_ten || "Khách hàng"}</h2>
-      <span className="mt-1 inline-flex rounded-full bg-[#faedce] px-3 py-1 text-[11px] font-medium text-[#775a2d]">Thành viên Porsche</span>
-      <div className="my-5 space-y-3 border-y border-[#ecece9] py-4 text-left text-[13px] text-[#5f6369]">
+      <span className="mt-1 inline-flex rounded-full bg-[#faedce] px-3 py-1 text-xs font-medium text-[#775a2d]">Thành viên Porsche</span>
+      <div className="my-5 space-y-3 border-y border-[#ecece9] py-4 text-left text-sm text-[#5f6369]">
         <p className="flex items-center gap-2.5 break-all"><MessageSquareText className="h-4 w-4 shrink-0 text-[#8c9298]" />{profile?.email || "—"}</p>
         <p className="flex items-center gap-2.5"><Smartphone className="h-4 w-4 shrink-0 text-[#8c9298]" />{profile?.so_dien_thoai || "Chưa cập nhật"}</p>
         <p className="flex items-center gap-2.5"><Clock3 className="h-4 w-4 shrink-0 text-[#8c9298]" />Thành viên từ {formatMemberSince(profile?.created_at)}</p>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <div className="rounded-xl bg-[#f4f4f1] px-2 py-3"><strong className="block text-lg">{profile?.garage?.length ?? 0}</strong><span className="text-[11px] text-[#777a80]">Xe của tôi</span></div>
-        <div className="rounded-xl bg-[#f4f4f1] px-2 py-3"><strong className="block text-lg">{appointments.length}</strong><span className="text-[11px] text-[#777a80]">Lịch dịch vụ</span></div>
+        <div className="rounded-xl bg-[#f4f4f1] px-2 py-3"><strong className="block text-lg">{profile?.garage?.length ?? 0}</strong><span className="text-xs text-[#777a80]">Xe của tôi</span></div>
+        <div className="rounded-xl bg-[#f4f4f1] px-2 py-3"><strong className="block text-lg">{appointments.length}</strong><span className="text-xs text-[#777a80]">Lịch dịch vụ</span></div>
       </div>
     </section>
   );
@@ -469,7 +470,7 @@ function CustomerPortalPage() {
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-[#e5e5e1] pb-5">
         <div>
           <h1 className="!mb-1 !mt-0 !text-[26px] !font-extrabold !tracking-tight">{pageTitle(activeKey)}</h1>
-          <p className="text-[13px] text-[#73777d]">
+          <p className={`${activeKey === "profile" || activeKey === "garage" ? "text-sm" : "text-[13px]"} text-[#73777d]`}>
             {activeKey === "garage" ? "Tình trạng xe, lịch bảo dưỡng và chi phí dịch vụ của bạn."
               : activeKey === "profile" ? "Quản lý thông tin tài khoản, ảnh đại diện và bảo mật đăng nhập."
                 : activeKey === "appointments" ? "Theo dõi tiến độ và quản lý lịch dịch vụ Workshop."
@@ -499,44 +500,64 @@ function CustomerPortalPage() {
           <div className="grid gap-6 xl:grid-cols-[minmax(0,1.8fr)_minmax(280px,0.8fr)]">
             <section>
               <div className="mb-3 flex items-center justify-between gap-3">
-                <h2 className="text-[15px] font-bold">Xe của tôi</h2>
+                <h2 className="text-base font-bold">Xe của tôi</h2>
                 <div className="flex items-center gap-4">
-                  <button type="button" onClick={() => setVehicleModal({ vehicle: null })} className="flex items-center gap-1.5 rounded-lg bg-[#080a0d] px-3.5 py-2 text-[13px] font-semibold text-white">
+                  <button type="button" onClick={() => setVehicleModal({ vehicle: null })} className="flex items-center gap-1.5 rounded-lg bg-[#080a0d] px-3.5 py-2 text-sm font-semibold text-white">
                     <Plus className="h-4 w-4" />Thêm xe
                   </button>
-                  <button type="button" onClick={() => goTo("booking")} className="text-[13px] font-semibold text-[#8C001B] hover:underline">Đặt lịch Workshop</button>
+                  <button type="button" onClick={() => goTo("booking")} className="text-sm font-semibold text-[#8C001B] hover:underline">Đặt lịch Workshop</button>
                 </div>
               </div>
               {profile?.garage?.length ? (
                 <div className="space-y-4">
                   {profile.garage.map((vehicle, index) => (
                     <article key={vehicle.id ?? `${vehicle.bien_so_xe || "vehicle"}-${index}`} className="overflow-hidden rounded-2xl border border-[#e9e9e6] bg-white sm:flex">
-                      <div className="flex min-h-[170px] items-center justify-center bg-[#e7e8e5] p-6 sm:w-[34%]">
-                        <CarFront className="h-20 w-20 text-[#9da1a4]" strokeWidth={1} />
+                      <div className="flex min-h-[150px] items-center justify-center overflow-hidden bg-[#e7e8e5] sm:w-[28%]">
+                        {avatarUrl ? (
+                          <img src={avatarUrl} alt="Ảnh đại diện khách hàng" className="h-full w-full object-cover" />
+                        ) : (
+                          <CarFront className="h-16 w-16 text-[#9da1a4]" strokeWidth={1} />
+                        )}
                       </div>
                       <div className="flex-1 p-5">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div>
-                            <h3 className="text-[15px] font-bold">{vehicleName(vehicle)}</h3>
-                            {vehicle.bien_so_xe ? <p className="mt-1 font-mono text-[13px] text-[#73777d]">{vehicle.bien_so_xe}</p> : null}
+                            <h3 className="text-base font-bold">{vehicleName(vehicle)}</h3>
+                            {vehicle.bien_so_xe ? <p className="mt-1 font-mono text-sm text-[#73777d]">{vehicle.bien_so_xe}</p> : null}
                           </div>
-                          <span className="rounded-full border border-[#e7e7e3] px-3 py-1 text-[11px] text-[#62666b]">Trong garage</span>
+                          <span className="rounded-full border border-[#e7e7e3] px-3 py-1 text-xs text-[#62666b]">Trong garage</span>
                         </div>
-                        <div className="mt-5 grid gap-3 text-[13px] sm:grid-cols-3">
-                          <div><span className="block text-[11px] text-[#85888d]">Thông tin xe</span><strong className="mt-1 block">{[vehicle.dong_xe, vehicle.nam_san_xuat, vehicle.mau_sac].filter(Boolean).join(" · ") || "Chưa cập nhật"}</strong></div>
-                          <div><span className="block text-[11px] text-[#85888d]">Số km đã đi</span><strong className="mt-1 block">{vehicle.so_km !== null && vehicle.so_km !== undefined ? `${Number(vehicle.so_km).toLocaleString("vi-VN")} km` : "Chưa cập nhật"}</strong></div>
-                          <div><span className="block text-[11px] text-[#85888d]">Lịch sử Workshop</span><strong className="mt-1 block">{appointments.filter((item) => item.bien_so_xe === vehicle.bien_so_xe).length} lịch</strong></div>
+                        <div className="mt-5 grid gap-3 text-sm sm:grid-cols-3">
+                          <div><span className="block text-xs text-[#85888d]">Thông tin xe</span><strong className="mt-1 block">{[vehicle.dong_xe, vehicle.nam_san_xuat, vehicle.mau_sac].filter(Boolean).join(" · ") || "Chưa cập nhật"}</strong></div>
+                          <div><span className="block text-xs text-[#85888d]">Số km đã đi</span><strong className="mt-1 block">{vehicle.so_km !== null && vehicle.so_km !== undefined ? `${Number(vehicle.so_km).toLocaleString("vi-VN")} km` : "Chưa cập nhật"}</strong></div>
+                          <div><span className="block text-xs text-[#85888d]">Lịch sử Workshop</span><strong className="mt-1 block">{appointments.filter((item) => item.bien_so_xe === vehicle.bien_so_xe).length} lịch</strong></div>
                         </div>
-                        {vehicle.so_khung ? <p className="mt-3 text-[12px] text-[#777a80]">Số khung: <span className="font-mono">{vehicle.so_khung}</span></p> : null}
-                        {vehicle.ghi_chu ? <p className="mt-2 text-[12px] text-[#777a80]">{vehicle.ghi_chu}</p> : null}
+                        {vehicle.thong_so_tuning?.length ? (
+                          <section className="mt-4 rounded-xl border border-[#ECECE9] bg-[#FAFAF9] p-4">
+                            <h4 className="mb-3 text-sm font-bold">Thông số Tuning / Dyno / Remap</h4>
+                            <div className="grid gap-2 sm:grid-cols-2">
+                              {vehicle.thong_so_tuning.map((item) => (
+                                <div key={item.hang_muc} className="flex items-start justify-between gap-3 rounded-lg bg-white px-3 py-2.5 text-sm">
+                                  <span className="text-[#73777d]">{item.hang_muc}</span>
+                                  <span className="text-right font-semibold">
+                                    {item.truoc ? <span className="font-normal text-[#85888d]">{item.truoc} → </span> : null}
+                                    {item.hien_tai || "Chưa cập nhật"}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          </section>
+                        ) : null}
+                        {vehicle.so_khung ? <p className="mt-3 text-sm text-[#777a80]">Số khung: <span className="font-mono">{vehicle.so_khung}</span></p> : null}
+                        {vehicle.ghi_chu ? <p className="mt-2 text-sm text-[#777a80]">{vehicle.ghi_chu}</p> : null}
                         <div className="mt-5 flex flex-wrap gap-2">
-                          <button type="button" onClick={() => { setBooking((current) => ({ ...current, bien_so_xe: vehicle.bien_so_xe || "", ten_xe: vehicleName(vehicle) })); goTo("booking"); }} className="rounded-lg bg-[#080a0d] px-4 py-2 text-[11px] font-semibold text-white">Tư vấn bảo dưỡng</button>
-                          <button type="button" onClick={() => goTo("booking")} className="rounded-lg border border-[#d7d7d3] px-4 py-2 text-[11px] font-semibold">Tư vấn gói độ</button>
+                          <button type="button" onClick={() => { setBooking((current) => ({ ...current, bien_so_xe: vehicle.bien_so_xe || "", ten_xe: vehicleName(vehicle) })); goTo("booking"); }} className="rounded-lg bg-[#080a0d] px-4 py-2 text-xs font-semibold text-white">Tư vấn bảo dưỡng</button>
+                          <button type="button" onClick={() => goTo("booking")} className="rounded-lg border border-[#d7d7d3] px-4 py-2 text-xs font-semibold">Tư vấn gói độ</button>
                           {vehicle.id ? (
                             <>
-                              <button type="button" onClick={() => setVehicleHistoryModal(vehicle)} className="flex items-center gap-1.5 rounded-lg border border-[#d7d7d3] px-4 py-2 text-[11px] font-semibold"><History className="h-3.5 w-3.5" />Lịch sử xe</button>
-                              <button type="button" onClick={() => setVehicleModal({ vehicle })} className="flex items-center gap-1.5 rounded-lg border border-[#d7d7d3] px-4 py-2 text-[11px] font-semibold"><Pencil className="h-3.5 w-3.5" />Sửa</button>
-                              <button type="button" onClick={() => removeVehicle(vehicle)} disabled={saving} className="flex items-center gap-1.5 rounded-lg border border-[#f0c9ce] px-4 py-2 text-[11px] font-semibold text-[#8C001B] disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" />Xóa</button>
+                              <button type="button" onClick={() => setVehicleHistoryModal(vehicle)} className="flex items-center gap-1.5 rounded-lg border border-[#d7d7d3] px-4 py-2 text-xs font-semibold"><History className="h-3.5 w-3.5" />Lịch sử xe</button>
+                              <button type="button" onClick={() => setVehicleModal({ vehicle })} className="flex items-center gap-1.5 rounded-lg border border-[#d7d7d3] px-4 py-2 text-xs font-semibold"><Pencil className="h-3.5 w-3.5" />Sửa</button>
+                              <button type="button" onClick={() => removeVehicle(vehicle)} disabled={saving} className="flex items-center gap-1.5 rounded-lg border border-[#f0c9ce] px-4 py-2 text-xs font-semibold text-[#8C001B] disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" />Xóa</button>
                             </>
                           ) : null}
                         </div>
@@ -548,15 +569,15 @@ function CustomerPortalPage() {
                 <div className="rounded-2xl border border-dashed border-[#d9d9d5] bg-white p-8 text-center">
                   <CarFront className="mx-auto h-9 w-9 text-[#9da1a4]" />
                   <p className="mt-3 font-semibold">Chưa có xe trong garage</p>
-                  <p className="mt-1 text-[13px] text-[#777a80]">Thêm xe của bạn để theo dõi lịch bảo dưỡng và nhận tư vấn chính xác hơn.</p>
-                  <button type="button" onClick={() => setVehicleModal({ vehicle: null })} className="mt-4 rounded-lg bg-[#080a0d] px-4 py-2 text-[13px] font-semibold text-white">Thêm xe đầu tiên</button>
+                  <p className="mt-1 text-sm text-[#777a80]">Thêm xe của bạn để theo dõi lịch bảo dưỡng và nhận tư vấn chính xác hơn.</p>
+                  <button type="button" onClick={() => setVehicleModal({ vehicle: null })} className="mt-4 rounded-lg bg-[#080a0d] px-4 py-2 text-sm font-semibold text-white">Thêm xe đầu tiên</button>
                 </div>
               )}
             </section>
 
             <section className="h-fit rounded-2xl border border-[#e9e9e6] bg-white p-4">
-              <h2 className="text-[15px] font-bold">Tình trạng bảo dưỡng</h2>
-              <p className="mt-1 text-[13px] text-[#777a80]">Thông tin hiển thị theo lịch sử dịch vụ đã có.</p>
+              <h2 className="text-base font-bold">Tình trạng bảo dưỡng</h2>
+              <p className="mt-1 text-sm text-[#777a80]">Thông tin hiển thị theo lịch sử dịch vụ đã có.</p>
               {appointments.length ? (
                 <div className="mt-4 space-y-3">
                   {appointments.slice(0, 4).map((item) => (
@@ -564,16 +585,16 @@ function CustomerPortalPage() {
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <p className="font-semibold">{item.thong_tin_xe || item.bien_so_xe || "Lịch Workshop"}</p>
-                          <p className="mt-1 text-[11px] text-[#777a80]">{formatDate(item.ngay_dat)}{item.gio_dat ? ` · ${item.gio_dat}` : ""}</p>
+                          <p className="mt-1 text-xs text-[#777a80]">{formatDate(item.ngay_dat)}{item.gio_dat ? ` · ${item.gio_dat}` : ""}</p>
                         </div>
-                        <span className="shrink-0 rounded-full bg-[#f1f1ef] px-2.5 py-1 text-[11px] font-medium">{appointmentStateLabel(item.trang_thai)}</span>
+                        <span className="shrink-0 rounded-full bg-[#f1f1ef] px-2.5 py-1 text-xs font-medium">{appointmentStateLabel(item.trang_thai)}</span>
                       </div>
                     </article>
                   ))}
-                  <button type="button" onClick={() => goTo("appointments")} className="text-[13px] font-semibold text-[#8C001B] hover:underline">Xem tất cả lịch hẹn</button>
+                  <button type="button" onClick={() => goTo("appointments")} className="text-sm font-semibold text-[#8C001B] hover:underline">Xem tất cả lịch hẹn</button>
                 </div>
               ) : (
-                <div className="mt-4 rounded-xl bg-[#f5f5f3] p-4 text-[13px] text-[#777a80]">Chưa có lịch sử bảo dưỡng. Đặt lịch để theo dõi dịch vụ tại đây.</div>
+                <div className="mt-4 rounded-xl bg-[#f5f5f3] p-4 text-sm text-[#777a80]">Chưa có lịch sử bảo dưỡng. Đặt lịch để theo dõi dịch vụ tại đây.</div>
               )}
             </section>
           </div>
@@ -586,7 +607,7 @@ function CustomerPortalPage() {
           <section className="min-w-0">
             <div className="mb-5 grid grid-cols-2 gap-1 rounded-2xl border border-[#e9e9e6] bg-white p-1.5 sm:grid-cols-2 lg:grid-cols-4">
               {PROFILE_TABS.map(({ key, label, icon: Icon }) => (
-                <button key={key} type="button" onClick={() => setProfileTab(key)} className={`flex min-h-11 items-center justify-center gap-2 rounded-xl px-2 text-[11px] font-medium transition-colors sm:text-[13px] ${profileTab === key ? "bg-[#080a0d] text-white" : "text-[#555a60] hover:bg-[#f3f3f1]"}`}>
+                <button key={key} type="button" onClick={() => setProfileTab(key)} className={`flex min-h-11 items-center justify-center gap-2 rounded-xl px-2 text-sm font-medium transition-colors ${profileTab === key ? "bg-[#080a0d] text-white" : "text-[#555a60] hover:bg-[#f3f3f1]"}`}>
                   <Icon className="h-4 w-4 shrink-0" />{label}
                 </button>
               ))}
@@ -595,26 +616,26 @@ function CustomerPortalPage() {
             {profileTab === "details" ? (
               <form onSubmit={saveProfile} className="rounded-2xl border border-[#e9e9e6] bg-white p-4 sm:p-6">
                 <h2 className="!mb-0 text-[15px] font-bold">Thông tin cá nhân</h2>
-                <p className="mt-1 text-[13px] text-[#777a80]">Thông tin này dùng cho liên hệ dịch vụ và hồ sơ xe.</p>
+                <p className="mt-1 text-sm text-[#777a80]">Thông tin này dùng cho liên hệ dịch vụ và hồ sơ xe.</p>
                 <div className="mt-5 grid gap-4 md:grid-cols-2">
-                  <label className="text-[13px] font-medium">Họ và tên<input required name="ho_ten" value={profile?.ho_ten ?? ""} onChange={updateProfileField} className="mt-1.5 w-full rounded-lg border border-[#dededb] bg-white px-3.5 py-3 font-normal outline-none focus:border-[#202226]" /></label>
-                  <label className="text-[13px] font-medium">Email<input value={profile?.email ?? ""} readOnly className="mt-1.5 w-full rounded-lg border border-[#e9e9e6] bg-[#f4f4f2] px-3.5 py-3 font-normal text-[#777a80]" /></label>
-                  <label className="text-[13px] font-medium">Số điện thoại<input required name="so_dien_thoai" value={profile?.so_dien_thoai ?? ""} onChange={updateProfileField} className="mt-1.5 w-full rounded-lg border border-[#dededb] bg-white px-3.5 py-3 font-normal outline-none focus:border-[#202226]" /></label>
-                  <label className="text-[13px] font-medium md:col-span-2">Địa chỉ<input name="dia_chi" value={profile?.dia_chi ?? ""} onChange={updateProfileField} className="mt-1.5 w-full rounded-lg border border-[#dededb] bg-white px-3.5 py-3 font-normal outline-none focus:border-[#202226]" /></label>
+                  <label className="text-sm font-medium">Họ và tên<input required name="ho_ten" value={profile?.ho_ten ?? ""} onChange={updateProfileField} className="mt-1.5 w-full rounded-lg border border-[#dededb] bg-white px-3.5 py-3 font-normal outline-none focus:border-[#202226]" /></label>
+                  <label className="text-sm font-medium">Email<input value={profile?.email ?? ""} readOnly className="mt-1.5 w-full rounded-lg border border-[#e9e9e6] bg-[#f4f4f2] px-3.5 py-3 font-normal text-[#777a80]" /></label>
+                  <label className="text-sm font-medium">Số điện thoại<input required type="tel" name="so_dien_thoai" pattern="[0-9+() -]{10,15}" title="Nhập số điện thoại hợp lệ từ 10 đến 15 ký tự." value={profile?.so_dien_thoai ?? ""} onChange={updateProfileField} className="mt-1.5 w-full rounded-lg border border-[#dededb] bg-white px-3.5 py-3 font-normal outline-none focus:border-[#202226]" /></label>
+                  <label className="text-sm font-medium md:col-span-2">Địa chỉ<input name="dia_chi" value={profile?.dia_chi ?? ""} onChange={updateProfileField} className="mt-1.5 w-full rounded-lg border border-[#dededb] bg-white px-3.5 py-3 font-normal outline-none focus:border-[#202226]" /></label>
                 </div>
-                <button type="submit" disabled={saving || !profile} className="mt-5 rounded-lg bg-[#AC0021] px-5 py-2.5 text-[13px] font-semibold text-white disabled:opacity-50">{saving ? "Đang lưu..." : "Lưu thay đổi"}</button>
+                <button type="submit" disabled={saving || !profile} className="mt-5 rounded-lg bg-[#AC0021] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{saving ? "Đang lưu..." : "Lưu thay đổi"}</button>
               </form>
             ) : null}
 
             {profileTab === "avatar" ? (
               <section className="rounded-2xl border border-[#e9e9e6] bg-white p-4 sm:p-6">
                 <h2 className="!mb-0 text-[15px] font-bold">Ảnh đại diện</h2>
-                <p className="mt-1 text-[13px] text-[#777a80]">Chọn ảnh cá nhân để cập nhật ảnh đại diện (JPG, PNG hoặc WebP, tối đa 2 MB).</p>
+                <p className="mt-1 text-sm text-[#777a80]">Chọn ảnh cá nhân để cập nhật ảnh đại diện (JPG, PNG hoặc WebP, tối đa 2 MB).</p>
                 <div className="mt-5 flex flex-wrap items-center gap-5">
                   <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full bg-[#e7e8e5] text-3xl font-bold text-[#555a60]">
                     {avatarUrl ? <img src={avatarUrl} alt="" className="h-full w-full object-cover" /> : profile?.ho_ten?.[0] || "P"}
                   </div>
-                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#d7d7d3] px-4 py-2.5 text-[13px] font-semibold">
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#d7d7d3] px-4 py-2.5 text-sm font-semibold">
                     <UserRoundPen className="h-4 w-4" /> Tải ảnh lên
                     <input type="file" accept="image/jpeg,image/png,image/webp" onChange={saveAvatar} className="sr-only" />
                   </label>
@@ -625,20 +646,20 @@ function CustomerPortalPage() {
             {profileTab === "password" ? (
               <form onSubmit={changePassword} className="rounded-2xl border border-[#e9e9e6] bg-white p-4 sm:p-6">
                 <h2 className="!mb-0 text-[15px] font-bold">Đổi mật khẩu</h2>
-                <p className="mt-1 text-[13px] text-[#777a80]">Nên đổi mật khẩu định kỳ để bảo vệ tài khoản của bạn.</p>
+                <p className="mt-1 text-sm text-[#777a80]">Nên đổi mật khẩu định kỳ để bảo vệ tài khoản của bạn.</p>
                 <div className="mt-5 grid max-w-xl gap-4">
-                  <label className="text-[13px] font-medium">Mật khẩu hiện tại<input required type="password" autoComplete="current-password" value={password.old_password} onChange={(event) => setPassword({ ...password, old_password: event.target.value })} className="mt-1.5 w-full rounded-lg border border-[#dededb] px-3.5 py-3 font-normal outline-none focus:border-[#202226]" /></label>
-                  <label className="text-[13px] font-medium">Mật khẩu mới<input required minLength={6} type="password" autoComplete="new-password" value={password.password} onChange={(event) => setPassword({ ...password, password: event.target.value })} className="mt-1.5 w-full rounded-lg border border-[#dededb] px-3.5 py-3 font-normal outline-none focus:border-[#202226]" /><span className="mt-1 block text-[11px] text-[#85888d]">Tối thiểu 6 ký tự.</span></label>
-                  <label className="text-[13px] font-medium">Xác nhận mật khẩu mới<input required minLength={6} type="password" autoComplete="new-password" value={password.password_confirmation} onChange={(event) => setPassword({ ...password, password_confirmation: event.target.value })} className="mt-1.5 w-full rounded-lg border border-[#dededb] px-3.5 py-3 font-normal outline-none focus:border-[#202226]" /></label>
+                  <label className="text-sm font-medium">Mật khẩu hiện tại<input required type="password" autoComplete="current-password" value={password.old_password} onChange={(event) => setPassword({ ...password, old_password: event.target.value })} className="mt-1.5 w-full rounded-lg border border-[#dededb] px-3.5 py-3 font-normal outline-none focus:border-[#202226]" /></label>
+                  <label className="text-sm font-medium">Mật khẩu mới<input required minLength={6} type="password" autoComplete="new-password" value={password.password} onChange={(event) => setPassword({ ...password, password: event.target.value })} className="mt-1.5 w-full rounded-lg border border-[#dededb] px-3.5 py-3 font-normal outline-none focus:border-[#202226]" /><span className="mt-1 block text-xs text-[#85888d]">Tối thiểu 6 ký tự.</span></label>
+                  <label className="text-sm font-medium">Xác nhận mật khẩu mới<input required minLength={6} type="password" autoComplete="new-password" value={password.password_confirmation} onChange={(event) => setPassword({ ...password, password_confirmation: event.target.value })} className="mt-1.5 w-full rounded-lg border border-[#dededb] px-3.5 py-3 font-normal outline-none focus:border-[#202226]" /></label>
                 </div>
-                <button type="submit" disabled={saving} className="mt-5 rounded-lg bg-[#080a0d] px-5 py-2.5 text-[13px] font-semibold text-white disabled:opacity-50">{saving ? "Đang cập nhật..." : "Đổi mật khẩu"}</button>
+                <button type="submit" disabled={saving} className="mt-5 rounded-lg bg-[#080a0d] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{saving ? "Đang cập nhật..." : "Đổi mật khẩu"}</button>
               </form>
             ) : null}
 
             {profileTab === "vouchers" ? (
               <section className="rounded-2xl border border-[#e9e9e6] bg-white p-4 sm:p-6">
                 <h2 className="!mb-0 text-[15px] font-bold">Voucher của bạn</h2>
-                <p className="mt-1 text-[13px] text-[#777a80]">Mã giảm giá đã được cấp sẽ được áp dụng khi đặt hàng nếu đáp ứng điều kiện.</p>
+                <p className="mt-1 text-sm text-[#777a80]">Mã giảm giá đã được cấp sẽ được áp dụng khi đặt hàng nếu đáp ứng điều kiện.</p>
                 {profile?.vouchers?.length ? (
                   <div className="mt-5 grid gap-3 md:grid-cols-2">
                     {profile.vouchers.map((voucher) => {
@@ -649,22 +670,22 @@ function CustomerPortalPage() {
                         <article key={voucher.id} className="rounded-xl border border-dashed border-[#d7d7d3] bg-[#fafaf8] p-4">
                           <div className="flex items-start justify-between gap-3">
                             <div>
-                              <p className="text-[11px] font-medium uppercase tracking-wide text-[#777a80]">Mã voucher</p>
+                              <p className="text-xs font-medium uppercase tracking-wide text-[#777a80]">Mã voucher</p>
                               <p className="mt-1 font-mono text-[15px] font-bold tracking-wide text-[#AC0021]">{voucher.code}</p>
                             </div>
                             <Tag className="h-5 w-5 shrink-0 text-[#AC0021]" />
                           </div>
-                          <p className="mt-3 text-[13px] font-semibold">Giảm {discount}</p>
+                          <p className="mt-3 text-sm font-semibold">Giảm {discount}</p>
                           {Number(voucher.gia_tri_don_hang_toi_thieu) > 0 ? (
-                            <p className="mt-1 text-[11px] text-[#777a80]">Đơn tối thiểu {money(voucher.gia_tri_don_hang_toi_thieu)}</p>
+                            <p className="mt-1 text-xs text-[#777a80]">Đơn tối thiểu {money(voucher.gia_tri_don_hang_toi_thieu)}</p>
                           ) : null}
-                          <p className="mt-1 text-[11px] text-[#777a80]">
+                          <p className="mt-1 text-xs text-[#777a80]">
                             {Number(voucher.gia_san_pham_toi_da) > 0
                               ? `Áp dụng cho sản phẩm có giá dưới ${money(voucher.gia_san_pham_toi_da)}`
                               : "Áp dụng cho tất cả sản phẩm"}
                           </p>
                           {voucher.ngay_ket_thuc ? (
-                            <p className="mt-1 text-[11px] text-[#777a80]">Hạn sử dụng: {formatDate(voucher.ngay_ket_thuc)}</p>
+                            <p className="mt-1 text-xs text-[#777a80]">Hạn sử dụng: {formatDate(voucher.ngay_ket_thuc)}</p>
                           ) : null}
                         </article>
                       );

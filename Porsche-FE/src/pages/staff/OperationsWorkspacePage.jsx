@@ -187,7 +187,16 @@ export default function OperationsWorkspacePage({ role }) {
   };
 
   const doiTrangThai = async (path, row) => {
-    await guiForm(null, path, { id: row.id });
+    const accountStatusChange = path === "khach-hang/change-status" || path === "nhan-vien/change-status";
+    if (!accountStatusChange) {
+      await guiForm(null, path, { id: row.id });
+      return;
+    }
+
+    const reason = window.prompt("Nhập lý do thay đổi trạng thái tài khoản:");
+    if (!reason || reason.trim().length < 3) return;
+    if (!window.confirm(`Xác nhận thay đổi trạng thái ${row.ho_ten || row.email || "tài khoản này"}?`)) return;
+    await guiForm(null, path, { id: row.id, ly_do: reason.trim() });
   };
 
   const xoaBanGhi = async (path, row, label) => {

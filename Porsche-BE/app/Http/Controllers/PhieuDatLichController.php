@@ -13,6 +13,8 @@ use App\Mail\LichHenMail;
 use App\Services\LichHenThongBaoService;
 use App\Services\VehicleHistoryService;
 use App\Services\VoucherService;
+use App\Services\SalesVisibility;
+use App\Models\Admin;
 use Carbon\Carbon;
 use Exception;
 
@@ -24,15 +26,16 @@ class PhieuDatLichController extends Controller
     // I. NHÓM API CHO HỆ THỐNG QUẢN TRỊ (ADMIN PANEL)
     // =========================================================================
 
-    public function getLichHenData(): JsonResponse
+    public function getLichHenData(Request $request): JsonResponse
     {
         try {
-            $data = DB::table('phieu_dat_lichs')
+            $query = DB::table('phieu_dat_lichs')
                 ->leftJoin('chuyen_gias', 'chuyen_gias.id', '=', 'phieu_dat_lichs.id_chuyen_gia')
                 ->leftJoin('khu_vuc_workshops', 'khu_vuc_workshops.id', '=', 'phieu_dat_lichs.id_khu_vuc_workshop')
                 ->select('phieu_dat_lichs.*', 'chuyen_gias.ho_ten as ten_chuyen_gia', 'khu_vuc_workshops.ten_khu_vuc')
-                ->orderBy('phieu_dat_lichs.id', 'desc')
-                ->get();
+                ->orderBy('phieu_dat_lichs.id', 'desc');
+            $this->scopeSalesAppointments($query, $request);
+            $data = $query->get();
             return response()->json(['status' => true, 'data' => $data], 200);
         } catch (Exception $e) {
             return response()->json(['status' => false, 'message' => 'Lỗi hệ thống: ' . $e->getMessage()], 500);
@@ -44,14 +47,28 @@ class PhieuDatLichController extends Controller
         $request->validate(['tu_khoa' => 'required|string']);
         try {
             $key = $request->input('tu_khoa');
-            $data = DB::table('phieu_dat_lichs')
-                ->where('ma_dat_lich', 'LIKE', "%{$key}%")
-                ->orWhere('ten_khach_hang', 'LIKE', "%{$key}%")
-                ->orWhere('bien_so_xe', 'LIKE', "%{$key}%")
-                ->get();
+            $query = DB::table('phieu_dat_lichs')
+                ->where(function ($search) use ($key) {
+                    $search->where('ma_dat_lich', 'LIKE', "%{$key}%")
+                        ->orWhere('ten_khach_hang', 'LIKE', "%{$key}%")
+                        ->orWhere('bien_so_xe', 'LIKE', "%{$key}%");
+                });
+            $this->scopeSalesAppointments($query, $request);
+            $data = $query->limit(100)->get();
             return response()->json(['status' => true, 'data' => $data], 200);
         } catch (Exception $e) {
             return response()->json(['status' => false, 'message' => 'Tìm kiếm thất bại.'], 500);
+        }
+    }
+
+    private function scopeSalesAppointments($query, Request $request): void
+    {
+        $staff = $request->user();
+        if ($staff instanceof Admin) {
+            $visibleCustomerIds = app(SalesVisibility::class)->visibleCustomerIds($staff);
+            if ($visibleCustomerIds !== null) {
+                $query->whereIn('phieu_dat_lichs.id_khach_hang', $visibleCustomerIds);
+            }
         }
     }
 
@@ -457,6 +474,20 @@ class PhieuDatLichController extends Controller
 
         try {
             $result = DB::transaction(function () use ($validated, $user, $customerId) {
+                DB::table('users')->where('id', $customerId)->lockForUpdate()->first();
+
+                $normalizedPlate = mb_strtoupper(trim($validated['bien_so_xe']));
+                $sameVehicleSlotExists = DB::table('phieu_dat_lichs')
+                    ->where('id_khach_hang', $customerId)
+                    ->whereRaw('UPPER(TRIM(bien_so_xe)) = ?', [$normalizedPlate])
+                    ->whereDate('ngay_dat', $validated['ngay_dat'])
+                    ->where('gio_dat', 'like', $validated['gio_dat'] . '%')
+                    ->whereIn('trang_thai', [0, 1])
+                    ->exists();
+                if ($sameVehicleSlotExists) {
+                    return ['error' => 'Xe này đã có lịch hẹn ở khung giờ đã chọn. Vui lòng chọn khung giờ khác.'];
+                }
+
                 $specialist = DB::table('chuyen_gias')
                     ->where('id', $validated['id_chuyen_gia'])
                     ->where('trang_thai', 1)

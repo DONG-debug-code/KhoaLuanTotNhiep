@@ -23,6 +23,7 @@ import ThanhToanPage from './pages/customer/ThanhToanPage'
 import DatHangThanhCongPage from './pages/customer/DatHangThanhCongPage'
 import AdminWorkspacePage from './pages/admin/AdminWorkspacePage'
 import ChuyenGiaWorkspacePage from './pages/chuyengia/ChuyenGiaWorkspacePage'
+import StaffActivationPage from './pages/StaffActivationPage'
 
 function App() {
   return (
@@ -35,6 +36,7 @@ function App() {
         <Route path="/chuyen-gia" element={<ChuyenGiaPage />} />
         <Route path="/chuyen-gia/:chuyenGiaSlug" element={<ChuyenGiaChiTietPage />} />
         <Route path="/dang-nhap" element={<DangNhapPage />} />
+        <Route path="/kich-hoat-nhan-vien" element={<StaffActivationPage />} />
         <Route path="/xe-dang-ban/:xeSlug" element={<XeChiTietPage />} />
         <Route
           path="/dat-coc/:loai/:slug"

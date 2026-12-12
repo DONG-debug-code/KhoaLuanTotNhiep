@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\donHangModel;
+use App\Models\Admin;
+use App\Services\SalesVisibility;
 use App\Services\VnpayService;
 use App\Services\VoucherService;
 use Carbon\Carbon;
@@ -594,8 +596,12 @@ class DonHangController extends Controller
             : response()->json(['status' => false, 'message' => 'Không tìm thấy đơn hàng.'], 404);
     }
 
-    public function chiTietDonHangAdmin(int $id): JsonResponse
+    public function chiTietDonHangAdmin(Request $request, int $id): JsonResponse
     {
+        if (!$this->adminCanSeeOrder($request, $id)) {
+            return response()->json(['status' => false, 'message' => 'Không tìm thấy đơn hàng.'], 404);
+        }
+
         $detail = app(\App\Services\OrderDetailService::class)->build($id);
 
         return $detail
@@ -608,9 +614,31 @@ class DonHangController extends Controller
         return $this->renderInvoicePdf(app(\App\Services\OrderDetailService::class)->build($id, (int) $request->user()->id));
     }
 
-    public function inHoaDonAdmin(int $id)
+    public function inHoaDonAdmin(Request $request, int $id)
     {
+        if (!$this->adminCanSeeOrder($request, $id)) {
+            return response()->json(['status' => false, 'message' => 'Không tìm thấy đơn hàng.'], 404);
+        }
+
         return $this->renderInvoicePdf(app(\App\Services\OrderDetailService::class)->build($id));
+    }
+
+    private function adminCanSeeOrder(Request $request, int $id): bool
+    {
+        $staff = $request->user();
+        if (!$staff instanceof Admin) {
+            return false;
+        }
+
+        $visibleCustomerIds = app(SalesVisibility::class)->visibleCustomerIds($staff);
+        if ($visibleCustomerIds === null) {
+            return true;
+        }
+
+        return DB::table('don_hangs')
+            ->where('id', $id)
+            ->whereIn('users_id', $visibleCustomerIds)
+            ->exists();
     }
 
     private function renderInvoicePdf(?array $detail)
