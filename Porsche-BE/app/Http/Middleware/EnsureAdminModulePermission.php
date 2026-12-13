@@ -86,6 +86,7 @@ class EnsureAdminModulePermission
             'workspace/lai-thu' => ['test_drives', ['view', 'view_team', 'view_own']],
             'chat/' => ['chat', $read ? ['view', 'view_team', 'view_own'] : ['manage', 'manage_own']],
             'workspace/chat' => ['chat', ['view', 'view_team', 'view_own']],
+            'workspace/khuyen-mai' => ['promotions', ['view']],
             'workspace/kho' => ['inventory', $read ? ['view'] : ['manage', 'update_stock']],
             'workspace/san-pham' => ['inventory', ['view']],
             'products' => ['inventory', $read ? ['view'] : ['manage']],
@@ -105,6 +106,7 @@ class EnsureAdminModulePermission
             'thong-ke/' => ['dashboard', ['view']],
             'slide/' => ['dashboard', $read ? ['view'] : ['manage']],
             'chuong-trinh-sale/' => ['orders', $read ? ['view_team'] : ['manage_team', 'approve_quotes']],
+            'khuyen-mai/' => ['promotions', $read ? ['view'] : ['manage']],
             'goi-do-xe/' => ['orders', ['manage', 'approve_quotes']],
         ];
 

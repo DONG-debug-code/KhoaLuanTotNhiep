@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Building2, CalendarClock, CalendarDays, FileText, LayoutDashboard, Package, ShoppingBag,
+  Building2, CalendarClock, CalendarDays, FileText, LayoutDashboard, Package, ShoppingBag, Tag,
   UserRound, UserRoundCog, Users, CarFront, MessageSquareText, ShieldCheck,
 } from "lucide-react";
-import { getWorkspaceData, postWorkspaceData } from "../../api/WorkspaceApi";
+import { deleteWorkspaceData, getWorkspaceData, postWorkspaceData } from "../../api/WorkspaceApi";
 import AdminWorkspaceLayout from "../../components/workspaces/AdminWorkspaceLayout";
 import OrderDetailModal from "../../components/workspaces/OrderDetailModal";
 import { errorMessage } from "../chuyengia/workspace/expertUi";
@@ -14,6 +14,7 @@ import {
   AppointmentsView, BaysView, CustomersView, ExpertsView, InvoicesView, OrdersView,
   RosterView, StaffView, TestDrivesView, VehiclesView, AccountsView,
 } from "./AdminViews";
+import AdminPromotionsView from "./AdminPromotionsView";
 
 const SOURCES = {
   dashboard: [],
@@ -30,11 +31,12 @@ const SOURCES = {
   experts: ["chuyen-gia"],
   staff: ["nhan-vien"],
   products: [],
+  promotions: ["khuyen-mai"],
 };
 
 const TITLES = {
   dashboard: "Dashboard", accounts: "Quản lý tài khoản", appointments: "Lịch hẹn", chat: "Chat khách hàng", testDrives: "Đăng ký lái thử", vehicles: "Xe khách hàng", orders: "Đơn hàng", invoices: "Hóa đơn",
-  roster: "Lịch làm việc chuyên gia", bays: "Khu vực workshop", customers: "Khách hàng",
+  roster: "Lịch làm việc chuyên gia", bays: "Khu vực workshop", customers: "Khách hàng", promotions: "Mã khuyến mãi",
   experts: "Chuyên gia / tuner", staff: "Nhân viên", products: "Kho & sản phẩm",
 };
 
@@ -48,6 +50,7 @@ const GROUPS = [
       { key: "testDrives", label: TITLES.testDrives, icon: CarFront },
       { key: "orders", label: TITLES.orders, icon: ShoppingBag },
       { key: "invoices", label: TITLES.invoices, icon: FileText },
+      { key: "promotions", label: TITLES.promotions, icon: Tag },
       { key: "roster", label: TITLES.roster, icon: CalendarClock },
       { key: "bays", label: TITLES.bays, icon: Building2 },
     ],
@@ -81,6 +84,7 @@ const MODULE_BY_KEY = {
   experts: "staff",
   staff: "staff",
   products: "inventory",
+  promotions: "promotions",
 };
 
 const rowsOf = (value) => (Array.isArray(value) ? value : []);
@@ -182,6 +186,23 @@ export default function AdminWorkspacePage() {
     }
   };
 
+  const remove = async (path, message) => {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await deleteWorkspaceData("admin", path);
+      setNotice(message);
+      await load(activeKey);
+      return true;
+    } catch (err) {
+      setError(errorMessage(err, "Không thể thực hiện thao tác."));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const loadAudit = useCallback(async (filters = {}) => {
     setAuditLoading(true);
     try {
@@ -273,6 +294,7 @@ export default function AdminWorkspacePage() {
     }
     if (activeKey === "testDrives") return <TestDrivesView rows={rowsOf(data["lai-thu"])} search={search} run={run} busy={busy} />;
     if (activeKey === "accounts") return <AccountsView data={data["tai-khoan"]} search={search} run={run} busy={busy} audit={audit} auditLoading={auditLoading} loadAudit={loadAudit} />;
+    if (activeKey === "promotions") return <AdminPromotionsView rows={rowsOf(data["khuyen-mai"])} run={run} remove={remove} busy={busy} />;
     if (activeKey === "chat") return <AdminChatView />;
     if (activeKey === "orders") return <OrdersView rows={rowsOf(data["don-hang"])} search={search} run={run} busy={busy} openOrder={setOrderModalId} />;
     if (activeKey === "invoices") return <InvoicesView rows={rowsOf(data["hoa-don"])} search={search} openOrder={setOrderModalId} />;

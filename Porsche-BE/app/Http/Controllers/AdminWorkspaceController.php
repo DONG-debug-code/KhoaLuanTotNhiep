@@ -282,9 +282,31 @@ class AdminWorkspaceController extends Controller
         $rows = DB::table('admins as a')
             ->leftJoin('vai_tros as v', 'v.id', '=', 'a.vai_tro_id')
             ->leftJoin('admins as managers', 'managers.id', '=', 'a.manager_id')
+            ->leftJoinSub(
+                DB::table('danh_gia_chat_nhan_viens')
+                    ->select('nhan_vien_id')
+                    ->selectRaw('AVG(so_sao_nhan_vien) as diem_danh_gia, COUNT(*) as so_danh_gia')
+                    ->groupBy('nhan_vien_id'),
+                'chat_ratings',
+                'chat_ratings.nhan_vien_id',
+                '=',
+                'a.id'
+            )
             ->whereNull('a.deleted_at')
             ->orderBy('a.id')
-            ->select('a.id', 'a.ho_ten', 'a.email', 'a.so_dien_thoai', 'a.manager_id', 'a.start_date', 'managers.ho_ten as ten_quan_ly', 'v.ten as ten_chuc_vu', 'v.ma_vai_tro')
+            ->select(
+                'a.id',
+                'a.ho_ten',
+                'a.email',
+                'a.so_dien_thoai',
+                'a.manager_id',
+                'a.start_date',
+                'managers.ho_ten as ten_quan_ly',
+                'v.ten as ten_chuc_vu',
+                'v.ma_vai_tro',
+                'chat_ratings.diem_danh_gia',
+                DB::raw('COALESCE(chat_ratings.so_danh_gia, 0) as so_danh_gia')
+            )
             ->get()
             ->map(function ($a) use ($filters) {
                 $orders = DB::table('don_hangs')->where('xac_nhan_boi', $a->id);
@@ -316,6 +338,28 @@ class AdminWorkspaceController extends Controller
             'nhan_vien' => $rows,
             'vai_tro_nhan_vien' => $roles,
             'quan_ly_truc_tiep' => $managers,
+        ]]);
+    }
+
+    public function danhGiaNhanVien(int $id): JsonResponse
+    {
+        $staff = DB::table('admins')
+            ->where('id', $id)
+            ->whereNull('deleted_at')
+            ->first(['id', 'ho_ten']);
+
+        abort_unless($staff, 404);
+
+        $reviews = DB::table('danh_gia_chat_nhan_viens')
+            ->where('nhan_vien_id', $id)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->select('id', 'so_sao_nhan_vien', 'noi_dung_nhan_vien', 'created_at')
+            ->paginate(15);
+
+        return response()->json(['status' => true, 'data' => [
+            'nhan_vien' => $staff,
+            'reviews' => $reviews,
         ]]);
     }
 

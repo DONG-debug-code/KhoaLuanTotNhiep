@@ -99,6 +99,16 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth:sanctum', 'admin.acces
     Route::get('/workspace/lai-thu', [\App\Http\Controllers\LaiThuController::class, 'adminData']);
     Route::post('/lai-thu/cap-nhat', [\App\Http\Controllers\LaiThuController::class, 'adminCapNhat']);
 
+    // 🎟️ QUẢN LÝ MÃ GIẢM GIÁ
+    Route::prefix('/khuyen-mai')->middleware('permission:super_admin')->group(function () {
+        Route::get('/data', [\App\Http\Controllers\AdminVoucherController::class, 'index']);
+        Route::post('/create', [\App\Http\Controllers\AdminVoucherController::class, 'store']);
+        Route::post('/update', [\App\Http\Controllers\AdminVoucherController::class, 'update']);
+        Route::post('/change-status', [\App\Http\Controllers\AdminVoucherController::class, 'changeStatus']);
+        Route::delete('/delete/{id}', [\App\Http\Controllers\AdminVoucherController::class, 'destroy'])->whereNumber('id');
+    });
+    Route::get('/workspace/khuyen-mai', [\App\Http\Controllers\AdminVoucherController::class, 'index'])->middleware('permission:super_admin');
+
     // 🚘 LỊCH SỬ XE KHÁCH HÀNG (nâng cấp / thay đổi tại showroom)
     Route::get('/workspace/xe-khach-hang', [\App\Http\Controllers\XeKhachHangController::class, 'adminDanhSach']);
     Route::get('/xe-khach-hang/{id}/lich-su', [\App\Http\Controllers\XeKhachHangController::class, 'adminLichSu'])->whereNumber('id');
@@ -214,6 +224,7 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth:sanctum', 'admin.acces
         Route::get('/chuyen-gia', 'chuyenGia');
         Route::get('/lich-lam-viec', 'lichLamViec');
         Route::get('/nhan-vien', 'nhanVien')->middleware('permission:super_admin');
+        Route::get('/nhan-vien/{id}/danh-gia', 'danhGiaNhanVien')->whereNumber('id')->middleware('permission:super_admin');
         Route::get('/khu-vuc', 'khuVuc');
         Route::get('/san-pham', 'sanPham');
     });
@@ -314,6 +325,7 @@ Route::group(['prefix' => '/khach-hang', 'middleware' => ['auth:sanctum', 'custo
     Route::get('/chat/{id}/tin-nhan', [\App\Http\Controllers\ChatController::class, 'khachTinNhan'])->whereNumber('id')->middleware('throttle:240,1');
     Route::post('/chat/{id}/gui', [\App\Http\Controllers\ChatController::class, 'khachGui'])->whereNumber('id')->middleware('throttle:30,1');
     Route::post('/chat/{id}/dong', [\App\Http\Controllers\ChatController::class, 'khachDong'])->whereNumber('id');
+    Route::post('/chat/{id}/danh-gia', [\App\Http\Controllers\ChatController::class, 'khachDanhGia'])->whereNumber('id')->middleware('throttle:10,1');
 
     // Quản lý xe trong garage
     Route::get('/xe', [\App\Http\Controllers\XeKhachHangController::class, 'index']);

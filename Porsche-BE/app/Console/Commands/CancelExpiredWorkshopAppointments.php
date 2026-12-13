@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Mail\LichHenMail;
+use App\Mail\LaiThuMail;
 use App\Services\LichHenThongBaoService;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
@@ -76,8 +77,9 @@ class CancelExpiredWorkshopAppointments extends Command
             });
 
         $overdue = $this->cancelOverdueAppointments();
+        $overdueTestDrives = $this->cancelOverdueTestDrives();
 
-        $this->info("Đã tự động hủy {$cancelled} lịch giữ chỗ hết hạn và {$overdue} lịch quá giờ hẹn.");
+        $this->info("Đã tự động hủy {$cancelled} lịch giữ chỗ hết hạn, {$overdue} lịch Workshop và {$overdueTestDrives} lịch lái thử quá giờ hẹn.");
 
         return self::SUCCESS;
     }
@@ -140,6 +142,66 @@ class CancelExpiredWorkshopAppointments extends Command
                 }
             }
         });
+
+        return $cancelled;
+    }
+
+    private function cancelOverdueTestDrives(): int
+    {
+        if (! Schema::hasTable('dang_ky_lai_thus')) {
+            return 0;
+        }
+
+        $deadline = Carbon::now(self::TZ)->subHours(self::OVERDUE_GRACE_HOURS);
+        $cancelled = 0;
+
+        DB::table('dang_ky_lai_thus')
+            ->whereIn('trang_thai', [0, 1])
+            ->whereDate('ngay_hen', '<=', $deadline->toDateString())
+            ->orderBy('id')
+            ->chunkById(100, function ($registrations) use (&$cancelled, $deadline) {
+                foreach ($registrations as $registration) {
+                    if (Carbon::parse($registration->ngay_hen.' '.$registration->gio_hen, self::TZ)->gt($deadline)) {
+                        continue;
+                    }
+
+                    $didCancel = DB::transaction(function () use ($registration) {
+                        $locked = DB::table('dang_ky_lai_thus')
+                            ->where('id', $registration->id)
+                            ->lockForUpdate()
+                            ->first();
+
+                        if (! $locked || ! in_array((int) $locked->trang_thai, [0, 1], true)) {
+                            return false;
+                        }
+
+                        DB::table('dang_ky_lai_thus')->where('id', $locked->id)->update([
+                            'trang_thai' => 3,
+                            'updated_at' => now(),
+                        ]);
+
+                        return true;
+                    });
+
+                    if (! $didCancel) {
+                        continue;
+                    }
+
+                    $cancelled++;
+                    try {
+                        Mail::to($registration->email)->queue(new LaiThuMail(
+                            $registration,
+                            'Lịch lái thử đã tự động hủy do quá giờ hẹn',
+                            'Lịch lái thử đã quá giờ hẹn hơn 2 giờ và được tự động hủy. Vui lòng đăng ký lịch mới hoặc liên hệ showroom để được hỗ trợ.'
+                        ));
+                    } catch (\Throwable $e) {
+                        Log::error('Không thể gửi email thông báo tự hủy lịch lái thử.', [
+                            'registration_id' => $registration->id,
+                            'error' => $e->getMessage(),
+                        ]);
+                    }
+                }
+            });
 
         return $cancelled;
     }

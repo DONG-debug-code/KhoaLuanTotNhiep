@@ -15,6 +15,7 @@ class Permissions
         'chat' => 'Chat',
         'staff' => 'Nhân viên',
         'accounts' => 'Quản lý tài khoản',
+        'promotions' => 'Khuyến mãi',
     ];
 
     private const ROLE_PERMISSIONS = [
@@ -29,6 +30,7 @@ class Permissions
             'chat' => ['view', 'manage'],
             'staff' => ['view', 'manage'],
             'accounts' => ['view', 'manage'],
+            'promotions' => ['view', 'manage'],
         ],
         'sales_manager' => [
             'customers' => ['view_team', 'assign'],

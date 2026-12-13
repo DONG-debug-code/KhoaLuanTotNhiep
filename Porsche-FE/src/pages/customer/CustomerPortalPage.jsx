@@ -670,11 +670,12 @@ function CustomerPortalPage() {
                         <article key={voucher.id} className="rounded-xl border border-dashed border-[#d7d7d3] bg-[#fafaf8] p-4">
                           <div className="flex items-start justify-between gap-3">
                             <div>
-                              <p className="text-xs font-medium uppercase tracking-wide text-[#777a80]">Mã voucher</p>
+                              <p className="text-xs font-medium uppercase tracking-wide text-[#777a80]">{voucher.cong_khai ? "Mã khuyến mãi đang mở" : "Voucher của bạn"}</p>
                               <p className="mt-1 font-mono text-[15px] font-bold tracking-wide text-[#AC0021]">{voucher.code}</p>
                             </div>
                             <Tag className="h-5 w-5 shrink-0 text-[#AC0021]" />
                           </div>
+                          {voucher.mo_ta ? <p className="mt-2 text-xs text-[#63635E]">{voucher.mo_ta}</p> : null}
                           <p className="mt-3 text-sm font-semibold">Giảm {discount}</p>
                           {Number(voucher.gia_tri_don_hang_toi_thieu) > 0 ? (
                             <p className="mt-1 text-xs text-[#777a80]">Đơn tối thiểu {money(voucher.gia_tri_don_hang_toi_thieu)}</p>

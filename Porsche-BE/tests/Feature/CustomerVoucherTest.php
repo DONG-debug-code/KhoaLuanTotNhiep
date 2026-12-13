@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\KhachHangController;
+use App\Http\Controllers\DonHangController;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,7 +18,7 @@ class CustomerVoucherTest extends TestCase
     {
         parent::setUp();
 
-        foreach (['thong_so_tuning_xes', 'xe_khach_hangs', 'user_vouchers', 'lich_su_su_dung_phieus', 'phieu_giam_gias', 'users', 'vai_tros'] as $table) {
+        foreach (['thong_so_tuning_xes', 'xe_khach_hangs', 'user_vouchers', 'lich_su_su_dung_phieus', 'phieu_giam_gias', 'chuyen_gias', 'admins', 'users', 'vai_tros'] as $table) {
             Schema::dropIfExists($table);
         }
 
@@ -38,6 +39,14 @@ class CustomerVoucherTest extends TestCase
             $table->string('avatar')->nullable();
             $table->text('dia_chi')->nullable();
             $table->timestamps();
+        });
+        Schema::create('admins', function (Blueprint $table) {
+            $table->id();
+            $table->string('email')->unique();
+        });
+        Schema::create('chuyen_gias', function (Blueprint $table) {
+            $table->id();
+            $table->string('email')->unique();
         });
 
         Schema::create('xe_khach_hangs', function (Blueprint $table) {
@@ -89,13 +98,14 @@ class CustomerVoucherTest extends TestCase
         $migration = require database_path('migrations/2026_10_24_000001_create_user_vouchers_table.php');
         $migration->up();
         (require database_path('migrations/2026_11_18_000002_add_voucher_scope_and_expiry.php'))->up();
+        (require database_path('migrations/2026_12_13_000001_add_description_to_discount_vouchers.php'))->up();
 
         DB::table('vai_tros')->insert(['ma_vai_tro' => 'customer']);
     }
 
     protected function tearDown(): void
     {
-        foreach (['thong_so_tuning_xes', 'xe_khach_hangs', 'user_vouchers', 'lich_su_su_dung_phieus', 'phieu_giam_gias', 'users', 'vai_tros'] as $table) {
+        foreach (['thong_so_tuning_xes', 'xe_khach_hangs', 'user_vouchers', 'lich_su_su_dung_phieus', 'phieu_giam_gias', 'chuyen_gias', 'admins', 'users', 'vai_tros'] as $table) {
             Schema::dropIfExists($table);
         }
 
@@ -234,5 +244,33 @@ class CustomerVoucherTest extends TestCase
         $this->assertCount(1, $vehicle['thong_so_tuning']);
         $this->assertSame('Công suất', $vehicle['thong_so_tuning'][0]['hang_muc']);
         $this->assertSame('430 PS', $vehicle['thong_so_tuning'][0]['hien_tai']);
+    }
+
+    public function test_public_admin_promotion_can_be_used_without_private_voucher_assignment(): void
+    {
+        DB::table('phieu_giam_gias')->insert([
+            'code' => 'PUBLIC10',
+            'loai' => 'phan_tram',
+            'gia_tri' => 10,
+            'gia_tri_don_hang_toi_thieu' => 0,
+            'so_luong' => 5,
+            'trang_thai' => true,
+            'cong_khai' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $method = new \ReflectionMethod(DonHangController::class, 'calculateVoucherDiscount');
+        $method->setAccessible(true);
+        [$voucher, $discount, $error] = $method->invoke(app(DonHangController::class), 'PUBLIC10', 1000000, false, 7, null);
+
+        $this->assertSame('PUBLIC10', $voucher->code);
+        $this->assertSame(100000.0, $discount);
+        $this->assertNull($error);
+
+        $request = Request::create('/api/khach-hang/vouchers', 'GET');
+        $request->attributes->set('id_khach_hang', 7);
+        $listed = app(KhachHangController::class)->getMyVouchers($request)->getData(true);
+        $this->assertContains('PUBLIC10', collect($listed['data'])->pluck('code')->all());
     }
 }

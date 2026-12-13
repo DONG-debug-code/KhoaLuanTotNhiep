@@ -18,6 +18,7 @@ class AdminModulePermissionTest extends TestCase
         parent::setUp();
 
         Schema::dropIfExists('audit_logs');
+        Schema::dropIfExists('danh_gia_chat_nhan_viens');
         Schema::dropIfExists('admins');
         Schema::dropIfExists('vai_tros');
         Schema::create('vai_tros', function (Blueprint $table) {
@@ -53,6 +54,15 @@ class AdminModulePermissionTest extends TestCase
             $table->string('ip')->nullable();
             $table->text('user_agent')->nullable();
             $table->timestamp('created_at')->nullable();
+        });
+        Schema::create('danh_gia_chat_nhan_viens', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('cuoc_tro_chuyen_id')->unique();
+            $table->unsignedBigInteger('user_id');
+            $table->unsignedBigInteger('nhan_vien_id');
+            $table->unsignedTinyInteger('so_sao_nhan_vien');
+            $table->text('noi_dung_nhan_vien')->nullable();
+            $table->timestamps();
         });
     }
 
@@ -191,6 +201,34 @@ class AdminModulePermissionTest extends TestCase
         $this->assertSame($secret, Crypt::decryptString($storedSecret));
     }
 
+    public function test_only_super_admin_can_access_promotion_management(): void
+    {
+        $roleId = DB::table('vai_tros')->insertGetId([
+            'ten' => 'Sales Manager',
+            'ma_vai_tro' => 'sales_manager',
+        ]);
+        $adminId = DB::table('admins')->insertGetId([
+            'ho_ten' => 'Sales Manager',
+            'email' => 'manager@example.test',
+            'password' => 'hash',
+            'vai_tro_id' => $roleId,
+            'trang_thai' => 1,
+            'account_status' => 'active',
+            'totp_secret' => 'encrypted-test-secret',
+            'totp_enabled_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs(Admin::findOrFail($adminId), 'sanctum')
+            ->getJson('/api/admin/workspace/khuyen-mai')
+            ->assertForbidden();
+
+        $this->actingAs(Admin::findOrFail($adminId), 'sanctum')
+            ->getJson('/api/admin/workspace/nhan-vien/999/danh-gia')
+            ->assertForbidden();
+    }
+
     public function test_staff_profiles_filter_confirmed_order_counts_by_date(): void
     {
         Schema::create('don_hangs', function (Blueprint $table) {
@@ -228,11 +266,68 @@ class AdminModulePermissionTest extends TestCase
             ['xac_nhan_boi' => $staffId, 'created_at' => '2026-02-10 10:00:00'],
             ['xac_nhan_boi' => $staffId, 'created_at' => '2026-03-10 10:00:00'],
         ]);
+        DB::table('danh_gia_chat_nhan_viens')->insert([
+            ['cuoc_tro_chuyen_id' => 101, 'user_id' => 1, 'nhan_vien_id' => $staffId, 'so_sao_nhan_vien' => 5, 'created_at' => now(), 'updated_at' => now()],
+            ['cuoc_tro_chuyen_id' => 102, 'user_id' => 2, 'nhan_vien_id' => $staffId, 'so_sao_nhan_vien' => 3, 'created_at' => now(), 'updated_at' => now()],
+        ]);
 
         $this->actingAs(Admin::findOrFail($adminId), 'sanctum')
             ->getJson('/api/admin/workspace/nhan-vien?from=2026-02-01&to=2026-02-28')
             ->assertOk()
             ->assertJsonPath('data.nhan_vien.1.so_don_xac_nhan', 1)
-            ->assertJsonPath('data.nhan_vien.1.start_date', '2025-01-01');
+            ->assertJsonPath('data.nhan_vien.1.start_date', '2025-01-01')
+            ->assertJsonPath('data.nhan_vien.1.diem_danh_gia', 4)
+            ->assertJsonPath('data.nhan_vien.1.so_danh_gia', 2);
+    }
+
+    public function test_super_admin_can_view_paginated_employee_chat_reviews(): void
+    {
+        $superAdminRoleId = DB::table('vai_tros')->insertGetId([
+            'ten' => 'Super Admin',
+            'ma_vai_tro' => 'super_admin',
+        ]);
+        $staffRoleId = DB::table('vai_tros')->insertGetId([
+            'ten' => 'Sales Executive',
+            'ma_vai_tro' => 'executive',
+        ]);
+        $adminId = DB::table('admins')->insertGetId([
+            'ho_ten' => 'Super Admin',
+            'email' => 'admin@example.test',
+            'password' => 'hash',
+            'vai_tro_id' => $superAdminRoleId,
+            'trang_thai' => 1,
+            'account_status' => 'active',
+            'totp_secret' => 'encrypted-test-secret',
+            'totp_enabled_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $staffId = DB::table('admins')->insertGetId([
+            'ho_ten' => 'Nguyễn Văn An',
+            'email' => 'an@example.test',
+            'password' => 'hash',
+            'vai_tro_id' => $staffRoleId,
+            'trang_thai' => 1,
+            'account_status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('danh_gia_chat_nhan_viens')->insert([
+            'cuoc_tro_chuyen_id' => 501,
+            'user_id' => 1,
+            'nhan_vien_id' => $staffId,
+            'so_sao_nhan_vien' => 5,
+            'noi_dung_nhan_vien' => 'Tư vấn rất tận tình.',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs(Admin::findOrFail($adminId), 'sanctum')
+            ->getJson("/api/admin/workspace/nhan-vien/{$staffId}/danh-gia")
+            ->assertOk()
+            ->assertJsonPath('data.nhan_vien.ho_ten', 'Nguyễn Văn An')
+            ->assertJsonPath('data.reviews.data.0.so_sao_nhan_vien', 5)
+            ->assertJsonPath('data.reviews.data.0.noi_dung_nhan_vien', 'Tư vấn rất tận tình.')
+            ->assertJsonPath('data.reviews.total', 1);
     }
 }

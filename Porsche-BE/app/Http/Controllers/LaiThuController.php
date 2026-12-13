@@ -153,6 +153,9 @@ class LaiThuController extends Controller
         if ($update === []) {
             return response()->json(['status' => false, 'message' => 'Không có thông tin nào để cập nhật.'], 422);
         }
+        if (array_key_exists('ngay_hen', $update) || array_key_exists('gio_hen', $update)) {
+            $update['reminder_sent_at'] = null;
+        }
         DB::table('dang_ky_lai_thus')->where('id', $current->id)->update($update + ['updated_at' => now()]);
 
         $laiThu = DB::table('dang_ky_lai_thus')->where('id', $current->id)->first();

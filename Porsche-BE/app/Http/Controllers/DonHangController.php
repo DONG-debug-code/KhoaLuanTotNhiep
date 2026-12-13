@@ -752,7 +752,7 @@ class DonHangController extends Controller
             ->where('user_id', $userId)
             ->where('phieu_id', $voucher->id)
             ->first();
-        if (!$assignment) {
+        if (!$assignment && !($voucher->cong_khai ?? false)) {
             return [null, 0, 'Mã giảm giá này chưa được cấp cho tài khoản của bạn.'];
         }
 

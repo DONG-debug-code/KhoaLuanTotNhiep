@@ -89,6 +89,11 @@ export async function postWorkspaceData(role, path, payload) {
   return data;
 }
 
+export async function deleteWorkspaceData(role, path) {
+  const { data } = await apiClient.delete(`/${role}/${path}`);
+  return data;
+}
+
 export async function createCustomerVehicle(payload) {
   const { data } = await apiClient.post("/khach-hang/xe", payload);
   return data;

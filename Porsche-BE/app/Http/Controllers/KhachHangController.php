@@ -665,7 +665,7 @@ class KhachHangController extends Controller
 
     private function getAssignedVouchers(int $khachHangId)
     {
-        return DB::table('user_vouchers')
+        $assigned = DB::table('user_vouchers')
             ->join('phieu_giam_gias', 'user_vouchers.phieu_id', '=', 'phieu_giam_gias.id')
             ->where('user_vouchers.user_id', $khachHangId)
             ->select(
@@ -679,8 +679,11 @@ class KhachHangController extends Controller
                 'phieu_giam_gias.nhom',
                 'phieu_giam_gias.so_luong',
                 'phieu_giam_gias.trang_thai',
+                'phieu_giam_gias.cong_khai',
+                'phieu_giam_gias.mo_ta',
                 'phieu_giam_gias.ngay_bat_dau',
-                'user_vouchers.created_at as ngay_duoc_cap'
+                'user_vouchers.created_at as ngay_duoc_cap',
+                'user_vouchers.nguon'
             )
             // Hạn dùng thực tế của khách: sớm hơn giữa hạn riêng của khách và hạn của chương trình.
             ->selectRaw('CASE WHEN user_vouchers.het_han_luc IS NOT NULL AND (phieu_giam_gias.ngay_ket_thuc IS NULL OR user_vouchers.het_han_luc < phieu_giam_gias.ngay_ket_thuc) THEN user_vouchers.het_han_luc ELSE phieu_giam_gias.ngay_ket_thuc END AS ngay_ket_thuc')
@@ -699,6 +702,53 @@ class KhachHangController extends Controller
             }, 'tong_so_lan_da_su_dung')
             ->orderByDesc('user_vouchers.created_at')
             ->get();
+
+        $public = DB::table('phieu_giam_gias as p')
+            ->where('p.cong_khai', true)
+            ->where('p.trang_thai', true)
+            ->where(fn ($query) => $query->whereNull('p.ngay_bat_dau')->orWhere('p.ngay_bat_dau', '<=', now()))
+            ->where(fn ($query) => $query->whereNull('p.ngay_ket_thuc')->orWhere('p.ngay_ket_thuc', '>=', now()))
+            ->whereNotExists(function ($query) use ($khachHangId) {
+                $query->selectRaw('1')
+                    ->from('user_vouchers as uv')
+                    ->whereColumn('uv.phieu_id', 'p.id')
+                    ->where('uv.user_id', $khachHangId);
+            })
+            ->whereRaw("(SELECT COUNT(*) FROM lich_su_su_dung_phieus h WHERE h.phieu_id = p.id AND h.trang_thai = 'da_su_dung') < p.so_luong")
+            ->select([
+                'p.id',
+                'p.code',
+                'p.loai',
+                'p.gia_tri',
+                'p.gia_tri_don_hang_toi_thieu',
+                'p.giam_toi_da',
+                'p.gia_san_pham_toi_da',
+                'p.nhom',
+                'p.so_luong',
+                'p.trang_thai',
+                'p.cong_khai',
+                'p.mo_ta',
+                'p.ngay_bat_dau',
+                'p.ngay_ket_thuc',
+                DB::raw('NULL as ngay_duoc_cap'),
+                DB::raw("'khuyen_mai_cong_khai' as nguon"),
+            ])
+            ->selectSub(function ($query) use ($khachHangId) {
+                $query->from('lich_su_su_dung_phieus')
+                    ->selectRaw('COUNT(*)')
+                    ->whereColumn('lich_su_su_dung_phieus.phieu_id', 'p.id')
+                    ->where('lich_su_su_dung_phieus.user_id', $khachHangId)
+                    ->where('lich_su_su_dung_phieus.trang_thai', 'da_su_dung');
+            }, 'so_lan_da_su_dung')
+            ->selectSub(function ($query) {
+                $query->from('lich_su_su_dung_phieus')
+                    ->selectRaw('COUNT(*)')
+                    ->whereColumn('lich_su_su_dung_phieus.phieu_id', 'p.id')
+                    ->where('lich_su_su_dung_phieus.trang_thai', 'da_su_dung');
+            }, 'tong_so_lan_da_su_dung')
+            ->get();
+
+        return $assigned->concat($public)->values();
     }
 
     public function updateProfile(Request $request): JsonResponse

@@ -8,6 +8,8 @@ use App\Services\SalesVisibility;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Database\QueryException;
 
 class ChatController extends Controller
 {
@@ -87,6 +89,75 @@ class ChatController extends Controller
         DB::table('cuoc_tro_chuyens')->where('id', $id)->update(['trang_thai' => 'dong', 'updated_at' => now()]);
 
         return response()->json(['status' => true, 'message' => 'Đã kết thúc cuộc trò chuyện.']);
+    }
+
+    public function khachDanhGia(Request $request, int $id): JsonResponse
+    {
+        $data = $request->validate([
+            'so_sao_nhan_vien' => 'required|integer|between:1,5',
+            'noi_dung_nhan_vien' => 'nullable|string|max:1000',
+            'so_sao_chuyen_gia' => 'nullable|integer|between:1,5',
+            'noi_dung_chuyen_gia' => 'nullable|string|max:1000',
+        ]);
+        $conversation = $this->customerConversation($request, $id);
+        if (! $conversation) {
+            return response()->json(['status' => false, 'message' => 'Không tìm thấy cuộc trò chuyện.'], 404);
+        }
+        if ($conversation->trang_thai !== 'dong' || ! $conversation->nhan_vien_id) {
+            return response()->json(['status' => false, 'message' => 'Chỉ có thể đánh giá nhân viên sau khi cuộc trò chuyện đã kết thúc và được nhân viên tiếp nhận.'], 422);
+        }
+        if (DB::table('danh_gia_chat_nhan_viens')->where('cuoc_tro_chuyen_id', $id)->exists()) {
+            return response()->json(['status' => false, 'message' => 'Bạn đã gửi đánh giá cho cuộc trò chuyện này.'], 409);
+        }
+
+        $appointment = $conversation->id_phieu_dat_lich
+            ? DB::table('phieu_dat_lichs')
+                ->where('id', $conversation->id_phieu_dat_lich)
+                ->where('id_khach_hang', $request->user()->id)
+                ->where('trang_thai', 2)
+                ->whereNotNull('id_chuyen_gia')
+                ->first()
+            : null;
+        if (! empty($data['so_sao_chuyen_gia']) && ! $appointment) {
+            return response()->json(['status' => false, 'message' => 'Chỉ có thể đánh giá chuyên gia sau khi hoàn thành lịch Workshop liên kết với cuộc trò chuyện.'], 422);
+        }
+        if ($appointment && DB::table('danh_gia_chuyen_gias')->where('id_phieu_dat_lich', $appointment->id)->exists()) {
+            $appointment = null;
+            if (! empty($data['so_sao_chuyen_gia'])) {
+                return response()->json(['status' => false, 'message' => 'Lịch Workshop này đã được đánh giá.'], 409);
+            }
+        }
+
+        try {
+            DB::transaction(function () use ($data, $conversation, $request, $appointment) {
+                DB::table('danh_gia_chat_nhan_viens')->insert([
+                    'cuoc_tro_chuyen_id' => $conversation->id,
+                    'user_id' => $request->user()->id,
+                    'nhan_vien_id' => $conversation->nhan_vien_id,
+                    'so_sao_nhan_vien' => $data['so_sao_nhan_vien'],
+                    'noi_dung_nhan_vien' => $this->cleanReview($data['noi_dung_nhan_vien'] ?? null),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                if ($appointment && ! empty($data['so_sao_chuyen_gia'])) {
+                    DB::table('danh_gia_chuyen_gias')->insert([
+                        'id_chuyen_gia' => $appointment->id_chuyen_gia,
+                        'id_khach_hang' => $request->user()->id,
+                        'ten_khach_hang' => $request->user()->ho_ten ?? null,
+                        'id_phieu_dat_lich' => $appointment->id,
+                        'so_sao' => $data['so_sao_chuyen_gia'],
+                        'noi_dung' => $this->cleanReview($data['noi_dung_chuyen_gia'] ?? null),
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+            });
+        } catch (QueryException $exception) {
+            return response()->json(['status' => false, 'message' => 'Đánh giá này đã được gửi trước đó.'], 409);
+        }
+
+        return response()->json(['status' => true, 'message' => 'Cảm ơn bạn đã gửi đánh giá.']);
     }
 
     // ------------------------------------------------------------------ Nhân viên
@@ -215,13 +286,51 @@ class ChatController extends Controller
         $staffName = $conversation->nhan_vien_id
             ? DB::table('admins')->where('id', $conversation->nhan_vien_id)->value('ho_ten')
             : null;
+        $staffReview = Schema::hasTable('danh_gia_chat_nhan_viens')
+            ? DB::table('danh_gia_chat_nhan_viens')->where('cuoc_tro_chuyen_id', $conversation->id)->first()
+            : null;
+        $staffRating = $conversation->nhan_vien_id && Schema::hasTable('danh_gia_chat_nhan_viens')
+            ? DB::table('danh_gia_chat_nhan_viens')->where('nhan_vien_id', $conversation->nhan_vien_id)
+                ->selectRaw('AVG(so_sao_nhan_vien) as trung_binh, COUNT(*) as so_luong')->first()
+            : null;
+        $appointment = $conversation->id_phieu_dat_lich
+            ? DB::table('phieu_dat_lichs as p')
+                ->leftJoin('chuyen_gias as e', 'e.id', '=', 'p.id_chuyen_gia')
+                ->where('p.id', $conversation->id_phieu_dat_lich)
+                ->select('p.id', 'p.id_chuyen_gia', 'p.trang_thai', 'e.ho_ten as ten_chuyen_gia')
+                ->first()
+            : null;
+        $expertReviewed = $appointment && Schema::hasTable('danh_gia_chuyen_gias')
+            ? DB::table('danh_gia_chuyen_gias')->where('id_phieu_dat_lich', $appointment->id)->exists()
+            : false;
 
         return [
             'id' => $conversation->id,
             'trang_thai' => $conversation->trang_thai,
             'id_phieu_dat_lich' => $conversation->id_phieu_dat_lich,
+            'nhan_vien_id' => $conversation->nhan_vien_id,
             'ten_nhan_vien' => $staffName,
             'so_chua_doc' => $this->chat->unreadFor($conversation->id, $viewer),
+            'diem_danh_gia_nhan_vien' => $staffRating?->trung_binh !== null ? round((float) $staffRating->trung_binh, 1) : null,
+            'so_danh_gia_nhan_vien' => (int) ($staffRating->so_luong ?? 0),
+            'danh_gia' => $staffReview ? [
+                'so_sao_nhan_vien' => (int) $staffReview->so_sao_nhan_vien,
+                'noi_dung_nhan_vien' => $staffReview->noi_dung_nhan_vien,
+            ] : null,
+            'id_chuyen_gia' => $appointment->id_chuyen_gia ?? null,
+            'ten_chuyen_gia' => $appointment->ten_chuyen_gia ?? null,
+            'co_the_danh_gia_chuyen_gia' => (bool) ($conversation->trang_thai === 'dong'
+                && $appointment
+                && (int) $appointment->trang_thai === 2
+                && ! $expertReviewed),
+            'chuyen_gia_da_duoc_danh_gia' => (bool) $expertReviewed,
         ];
+    }
+
+    private function cleanReview(?string $content): ?string
+    {
+        $content = trim(strip_tags((string) $content));
+
+        return $content === '' ? null : $content;
     }
 }

@@ -21,6 +21,16 @@ class NhanVienController extends Controller
             $staff = DB::table('admins')
                 ->join('vai_tros', 'admins.vai_tro_id', '=', 'vai_tros.id')
                 ->leftJoin('admins as managers', 'admins.manager_id', '=', 'managers.id')
+                ->leftJoinSub(
+                    DB::table('danh_gia_chat_nhan_viens')
+                        ->select('nhan_vien_id')
+                        ->selectRaw('AVG(so_sao_nhan_vien) as diem_danh_gia, COUNT(*) as so_danh_gia')
+                        ->groupBy('nhan_vien_id'),
+                    'chat_ratings',
+                    'chat_ratings.nhan_vien_id',
+                    '=',
+                    'admins.id'
+                )
                 ->whereNull('admins.deleted_at')
                 ->select(
                     'admins.id',
@@ -33,7 +43,9 @@ class NhanVienController extends Controller
                     'admins.start_date',
                     'vai_tros.ten as ten_chuc_vu',
                     'vai_tros.ma_vai_tro',
-                    'managers.ho_ten as ten_quan_ly'
+                    'managers.ho_ten as ten_quan_ly',
+                    'chat_ratings.diem_danh_gia',
+                    DB::raw('COALESCE(chat_ratings.so_danh_gia, 0) as so_danh_gia')
                 )
                 ->orderBy('admins.id', 'desc')
                 ->get();

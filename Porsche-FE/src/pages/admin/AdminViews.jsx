@@ -744,8 +744,34 @@ export function StaffView({ rows, roles = [], managers = [], search, run, busy }
   const [to, setTo] = useState("");
   const [filtering, setFiltering] = useState(false);
   const [filterError, setFilterError] = useState("");
+  const [reviewStaff, setReviewStaff] = useState(null);
+  const [reviews, setReviews] = useState([]);
+  const [reviewPagination, setReviewPagination] = useState({ page: 1, pages: 1, total: 0 });
+  const [reviewLoading, setReviewLoading] = useState(false);
+  const [reviewError, setReviewError] = useState("");
 
   useEffect(() => setVisibleRows(rows), [rows]);
+
+  const loadStaffReviews = async (staff, page = 1) => {
+    setReviewStaff(staff);
+    setReviewLoading(true);
+    setReviewError("");
+    try {
+      const result = await getWorkspaceData("admin", `workspace/nhan-vien/${staff.id}/danh-gia`, { page });
+      const pagination = result?.reviews || {};
+      setReviews(Array.isArray(pagination.data) ? pagination.data : []);
+      setReviewPagination({
+        page: Number(pagination.current_page) || 1,
+        pages: Number(pagination.last_page) || 1,
+        total: Number(pagination.total) || 0,
+      });
+    } catch (error) {
+      setReviews([]);
+      setReviewError(error?.response?.data?.message || "Không thể tải đánh giá của nhân viên.");
+    } finally {
+      setReviewLoading(false);
+    }
+  };
 
   const filterOrders = async (event) => {
     event.preventDefault();
@@ -790,11 +816,26 @@ export function StaffView({ rows, roles = [], managers = [], search, run, busy }
           { label: "Nhân viên", render: (row) => <Person name={row.ho_ten} sub={row.email} /> },
           { label: "Điện thoại", render: (row) => row.so_dien_thoai || "—" },
           { label: "Vai trò", render: (row) => <Chip tone="gray">{row.ten_chuc_vu || "—"}</Chip> },
+          { label: "Đánh giá", render: (row) => row.diem_danh_gia ? `${Number(row.diem_danh_gia).toFixed(1)} / 5 (${row.so_danh_gia})` : "Chưa có" },
           { label: "Quản lý trực tiếp", render: (row) => row.ten_quan_ly || "—" },
           { label: "Ngày bắt đầu", render: (row) => row.start_date || "—" },
           { label: "Đơn đã xác nhận", render: (row) => row.so_don_xac_nhan ?? 0 },
         ]}
+        actions={(row) => Number(row.so_danh_gia) > 0
+          ? <ActionButton disabled={reviewLoading} onClick={() => void loadStaffReviews(row)}>Xem đánh giá</ActionButton>
+          : <span className="px-3 py-1.5 text-xs text-[#8A8A84]">Chưa có đánh giá</span>}
       />
+      {reviewStaff ? (
+        <StaffReviewsModal
+          staff={reviewStaff}
+          reviews={reviews}
+          pagination={reviewPagination}
+          loading={reviewLoading}
+          error={reviewError}
+          onClose={() => setReviewStaff(null)}
+          onPageChange={(page) => void loadStaffReviews(reviewStaff, page)}
+        />
+      ) : null}
       {creating ? (
         <CreateStaffModal
           roles={roles}
@@ -807,6 +848,47 @@ export function StaffView({ rows, roles = [], managers = [], search, run, busy }
         />
       ) : null}
     </>
+  );
+}
+
+function StaffReviewsModal({ staff, reviews, pagination, loading, error, onClose, onPageChange }) {
+  return (
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
+      <section role="dialog" aria-modal="true" aria-labelledby="staff-reviews-title" onClick={(event) => event.stopPropagation()} className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 shadow-xl">
+        <div className="mb-4 flex items-start justify-between gap-4">
+          <div>
+            <h3 id="staff-reviews-title" className="text-lg font-extrabold">Đánh giá nhân viên</h3>
+            <p className="mt-1 text-sm text-[#63635E]">{staff.ho_ten} · {pagination.total} đánh giá</p>
+          </div>
+          <ActionButton onClick={onClose}>Đóng</ActionButton>
+        </div>
+        {error ? <p role="alert" className="mb-3 rounded-lg bg-[#FDE8E8] p-3 text-sm text-[#AC0021]">{error}</p> : null}
+        {loading ? <p className="py-8 text-center text-sm text-[#63635E]">Đang tải đánh giá...</p> : null}
+        {!loading && !error && reviews.length === 0 ? <p className="py-8 text-center text-sm text-[#63635E]">Nhân viên chưa có đánh giá.</p> : null}
+        {!loading && reviews.length > 0 ? (
+          <div className="space-y-3">
+            {reviews.map((review) => (
+              <article key={review.id} className="rounded-xl border border-[#E8E8E4] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-semibold text-[#8A6414]">{"★".repeat(Number(review.so_sao_nhan_vien) || 0)}{"☆".repeat(Math.max(0, 5 - (Number(review.so_sao_nhan_vien) || 0)))} <span className="text-[#17171A]">{review.so_sao_nhan_vien} / 5</span></p>
+                  <time className="text-xs text-[#777a80]">{dateTime(review.created_at)}</time>
+                </div>
+                <p className="mt-2 whitespace-pre-wrap text-sm text-[#3D3D39]">{review.noi_dung_nhan_vien || "Khách hàng không để lại nhận xét."}</p>
+              </article>
+            ))}
+          </div>
+        ) : null}
+        {pagination.pages > 1 ? (
+          <div className="mt-4 flex items-center justify-between border-t border-[#ECECE9] pt-3 text-xs text-[#63635E]">
+            <span>Trang {pagination.page} / {pagination.pages}</span>
+            <div className="flex gap-2">
+              <ActionButton disabled={loading || pagination.page <= 1} onClick={() => onPageChange(pagination.page - 1)}>Trước</ActionButton>
+              <ActionButton disabled={loading || pagination.page >= pagination.pages} onClick={() => onPageChange(pagination.page + 1)}>Tiếp</ActionButton>
+            </div>
+          </div>
+        ) : null}
+      </section>
+    </div>
   );
 }
 

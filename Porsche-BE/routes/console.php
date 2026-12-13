@@ -17,7 +17,7 @@ Schedule::command('payments:expire-unpaid-card-orders')
     ->withoutOverlapping();
 
 Schedule::command('workshop:remind-upcoming-appointments')
-    ->dailyAt('08:00')
+    ->everyFifteenMinutes()
     ->withoutOverlapping();
 
 Schedule::command('vouchers:grant-loyalty')
